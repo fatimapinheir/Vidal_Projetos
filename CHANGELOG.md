@@ -10,9 +10,7 @@ momento da publicação do site.
 
 ---
 
-## Não publicado
-
-> Pacote em preparo. Ao publicar, trocar este título pela data do deploy.
+## 30/11/2026 — Excluir orçamento e mensagens de permissão
 
 ### Agora dá para excluir um orçamento criado por engano
 
