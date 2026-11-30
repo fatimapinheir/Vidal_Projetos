@@ -14,7 +14,17 @@ export function AtivarOrcamentoButton({ obraId, versaoId }: { obraId: string; ve
   function handleClick() {
     startTransition(async () => {
       try {
-        await ativarOrcamento(obraId, versaoId);
+        /*
+          O erro DEVOLVIDO chega inteiro; o LANÇADO vem redigido pelo Next em
+          produção. Por isso a falta de permissão é tratada aqui em cima, antes
+          do catch — senão a pessoa veria "ocorreu um erro" e não saberia que
+          só lhe falta a chave.
+        */
+        const r = await ativarOrcamento(obraId, versaoId);
+        if (r?.error) {
+          toast.error(r.error);
+          return;
+        }
         toast.success("Orçamento ativado.");
         router.refresh();
       } catch (err) {

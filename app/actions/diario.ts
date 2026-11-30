@@ -610,7 +610,19 @@ export async function removerDiario(obraId: string, data: string) {
   await requireRole("engenheiro");
 
   const negado = await exigirPermissao("diario.excluir");
-  if (negado) throw new Error(negado);
+  /*
+ * Devolve o erro em vez de lançar, e isto conserta um defeito real.
+ *
+ * O Next REDIGE mensagens de erro lançadas em Server Action quando está em
+ * produção: a frase vira "An error occurred in the Server Components render…"
+ * mais um digest. Para falha técnica isso é aceitável — ninguém quer vazar o
+ * interior do sistema. Para FALTA DE PERMISSÃO é péssimo: a mensagem é a única
+ * coisa que distingue "você não pode" de "o sistema quebrou", e sem ela a
+ * pessoa reporta um bug que não existe.
+ *
+ * Erro devolvido não passa pela redação e chega inteiro à tela.
+ */
+  if (negado) return { error: negado };
 
   const supabase = await createClient();
 

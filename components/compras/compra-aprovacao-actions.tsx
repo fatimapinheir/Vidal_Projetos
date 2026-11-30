@@ -42,7 +42,8 @@ export function CompraAprovacaoActions({
   function handleAprovar() {
     startTransition(async () => {
       try {
-        await aprovarCompraAction(compraId);
+        const r = await aprovarCompraAction(compraId);
+        if (r?.error) { toast.error(r.error); return; }
         toast.success("Ordem de compra aprovada.");
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Erro ao aprovar.");
@@ -53,7 +54,8 @@ export function CompraAprovacaoActions({
   function handleRecusar(formData: FormData) {
     startTransition(async () => {
       try {
-        await recusarCompraAction(compraId, formData);
+        const r = await recusarCompraAction(compraId, formData);
+        if (r?.error) { toast.error(r.error); return; }
         toast.success("Ordem de compra recusada.");
         setRecusarOpen(false);
       } catch (err) {
@@ -95,7 +97,14 @@ export function CompraAprovacaoActions({
       }
 
       try {
-        await pagarCompraAgoraAction(compraId, parcelaUnicaId, caminho);
+        const r = await pagarCompraAgoraAction(compraId, parcelaUnicaId, caminho);
+        if (r?.error) {
+          // Sem permissão o comprovante já subiu: desfaz, senão fica órfão no
+          // bucket — invisível e ocupando espaço pago.
+          if (caminho) await removerArquivosDoStorage("comprovantes-pagamento", [caminho]);
+          toast.error(r.error);
+          return;
+        }
         toast.success("Ordem de compra aprovada e paga.");
         setPagarOpen(false);
       } catch (err) {

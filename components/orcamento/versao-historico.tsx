@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/table";
 import { formatDateBR } from "@/lib/format-date";
 import { buscarItensDaVersao } from "@/app/actions/orcamento";
+import { BotaoExcluir } from "@/components/ui/botao-excluir";
+import { excluirOrcamento } from "@/app/actions/orcamento";
 
 type ItemDaVersao = {
   id: string;
@@ -81,11 +83,20 @@ export function VersaoHistorico({
 
   return (
     <div className="rounded-xl border">
+      {/*
+        A lixeira fica NA LINHA, ao lado do botão que abre — não dentro dele.
+        
+        A linha inteira era um `<button>`, e botão dentro de botão é marcação
+        inválida: o clique na lixeira dispararia o de fora e a versão abriria em
+        vez de perguntar se apaga. É o mesmo arranjo que a lista do diário já
+        teve de adotar.
+      */}
+      <div className="flex items-center gap-1 pr-2">
       <button
         type="button"
         onClick={alternar}
         aria-expanded={aberto}
-        className="flex w-full flex-wrap items-center justify-between gap-2 px-3 py-2 text-left text-sm font-medium transition-colors hover:bg-muted/50"
+        className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 px-3 py-2 text-left text-sm font-medium transition-colors hover:bg-muted/50"
       >
         <span className="flex min-w-0 items-center gap-1.5">
           <ChevronRight
@@ -103,6 +114,12 @@ export function VersaoHistorico({
           {versao.itens} {versao.itens === 1 ? "item" : "itens"} · {moeda(versao.total)}
         </span>
       </button>
+        <BotaoExcluir
+          rotulo="Excluir esta versão"
+          confirmacao={`Excluir a versão "${titulo}"? Os ${versao.itens} ${versao.itens === 1 ? "item" : "itens"} dela vão junto, e não dá para desfazer.\n\nSe algo da obra estiver ligado a esses itens, a exclusão é recusada e nada acontece.`}
+          acao={excluirOrcamento.bind(null, obraId, versao.id)}
+        />
+      </div>
 
       {aberto && (
         <div className="border-t">

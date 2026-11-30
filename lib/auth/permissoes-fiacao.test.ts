@@ -57,6 +57,7 @@ const FIACAO: [arquivo: string, funcao: string, acao: AcaoPermissao, forma: Form
   ["obras.ts", "createObra", "obra.criar", "portao"],
   ["obras.ts", "excluirObra", "obra.excluir", "portao"],
   ["orcamento.ts", "ativarOrcamento", "orcamento.ativar", "portao"],
+  ["orcamento.ts", "excluirOrcamento", "orcamento.excluir", "portao"],
   ["cotacoes.ts", "escolherPropostaAction", "cotacao.decidir", "portao"],
   ["cotacoes.ts", "recusarCotacaoAction", "cotacao.decidir", "portao"],
   ["cotacoes.ts", "excluirCotacao", "cotacao.excluir", "portao"],
@@ -112,6 +113,25 @@ describe("fiação das permissões", () => {
     ].map((m) => m[1]);
     const forasteiras = usadas.filter((a) => !(ACOES_PERMISSAO as readonly string[]).includes(a));
     expect([...new Set(forasteiras)]).toEqual([]);
+  });
+
+  /*
+   * O Next REDIGE mensagens de erro lançadas em Server Action quando está em
+   * produção — viram "An error occurred in the Server Components render…" mais
+   * um digest. Para falha técnica tudo bem; para falta de permissão é péssimo,
+   * porque a mensagem é a única coisa que separa "você não pode" de "quebrou",
+   * e a pessoa acaba reportando um bug que não existe. Aconteceu em
+   * 30/11/2026, com o `ativarOrcamento`.
+   *
+   * Erro DEVOLVIDO não passa pela redação. Por isso nenhum portão pode lançar.
+   */
+  it("nenhum portão de permissão lança — todos devolvem o erro", () => {
+    const culpados: string[] = [];
+    for (const arquivo of readdirSync(DIR).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))) {
+      const fonte = readFileSync(`${DIR}/${arquivo}`, "utf8");
+      if (/if \(negado\)\s*throw/.test(fonte)) culpados.push(arquivo);
+    }
+    expect(culpados, `lançam em vez de devolver: ${culpados.join(", ")}`).toEqual([]);
   });
 
   it("a tabela de fiação cobre todas as permissões do catálogo", () => {

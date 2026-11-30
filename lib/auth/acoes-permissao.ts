@@ -13,6 +13,7 @@ export const ACOES_PERMISSAO = [
   "obra.criar",
   "obra.excluir",
   "orcamento.ativar",
+  "orcamento.excluir",
   "cotacao.decidir",
   "cotacao.excluir",
   "compra.aprovar",

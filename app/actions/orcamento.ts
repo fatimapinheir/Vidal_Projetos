@@ -288,7 +288,19 @@ export async function ativarOrcamento(obraId: string, versaoId: string) {
   await requireRole("engenheiro");
 
   const negado = await exigirPermissao("orcamento.ativar");
-  if (negado) throw new Error(negado);
+  /*
+ * Devolve o erro em vez de lançar, e isto conserta um defeito real.
+ *
+ * O Next REDIGE mensagens de erro lançadas em Server Action quando está em
+ * produção: a frase vira "An error occurred in the Server Components render…"
+ * mais um digest. Para falha técnica isso é aceitável — ninguém quer vazar o
+ * interior do sistema. Para FALTA DE PERMISSÃO é péssimo: a mensagem é a única
+ * coisa que distingue "você não pode" de "o sistema quebrou", e sem ela a
+ * pessoa reporta um bug que não existe.
+ *
+ * Erro devolvido não passa pela redação e chega inteiro à tela.
+ */
+  if (negado) return { error: negado };
 
   const supabase = await createClient();
 
@@ -328,6 +340,40 @@ export async function descartarRascunho(obraId: string, versaoId: string) {
   if (error) throw new Error("Não foi possível descartar o rascunho.");
 
   revalidatePath(`/obras/${obraId}/orcamento`);
+}
+
+/**
+ * Apaga uma versão de orçamento inteira.
+ *
+ * Existe porque `descartarRascunho` só aceita rascunho: um orçamento ATIVO
+ * criado por engano — copiado da obra errada, por exemplo — não tinha saída
+ * pela tela e exigia acesso ao banco.
+ *
+ * A regra de verdade está na RPC `excluir_orcamento` (0086), não aqui: é ela
+ * que confere a permissão e recusa quando algum item está vinculado a compra,
+ * cotação ou cronograma. Deixar isso na Server Action seria controle de
+ * fachada — quem chamasse a API direto passaria por cima.
+ *
+ * A mensagem da RPC já vem escrita para a tela, com os números de cada
+ * vínculo, então é repassada inteira.
+ */
+export async function excluirOrcamento(
+  obraId: string,
+  versaoId: string
+): Promise<{ error: string | null }> {
+  await requireRole("engenheiro");
+
+  const negado = await exigirPermissao("orcamento.excluir");
+  if (negado) return { error: negado };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("excluir_orcamento", { p_versao_id: versaoId });
+  if (error) return { error: error.message };
+
+  revalidatePath(`/obras/${obraId}/orcamento`);
+  revalidatePath(`/obras/${obraId}`);
+  revalidatePath(`/portal/obras/${obraId}`);
+  return { error: null };
 }
 
 const itemImportSchema = z.object({

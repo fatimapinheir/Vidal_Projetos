@@ -10,6 +10,53 @@ momento da publicação do site.
 
 ---
 
+## Não publicado
+
+> Pacote em preparo. Ao publicar, trocar este título pela data do deploy.
+
+### Agora dá para excluir um orçamento criado por engano
+
+Só existia "Descartar rascunho", que recusa qualquer coisa que já tenha sido
+ativada. Um orçamento **ativo** criado errado — copiado da obra errada, por
+exemplo — não tinha saída pela tela.
+
+Agora há uma lixeira na linha do orçamento ativo e na de cada versão do
+histórico, no padrão de exclusão do resto do sistema.
+
+**Ela se recusa a apagar o que está em uso.** Se algum item do orçamento
+estiver ligado a uma ordem de compra, a uma proposta de cotação ou a uma tarefa
+do cronograma, a exclusão é barrada com uma mensagem que diz **quantos vínculos
+existem em cada lugar** — em vez de um erro técnico. Essa checagem mora no
+banco, então vale por qualquer caminho.
+
+É uma permissão nova, **"Excluir uma versão de orçamento"**, que começa só com
+quem administra. E vale lembrar: se você quer apenas **revisar** o orçamento, o
+caminho continua sendo "Editar orçamento" — aí a versão atual vira histórico em
+vez de sumir.
+
+### Mensagens de "você não tem permissão" voltaram a aparecer
+
+Dez ações mostravam um erro técnico incompreensível quando faltava permissão —
+*"An error occurred in the Server Components render…"* — em vez da frase
+explicando o que faltava.
+
+A causa: o Next **redige** mensagens de erro lançadas em produção, para não
+vazar detalhes do sistema. Boa proteção para falha técnica, péssima para falta
+de permissão, porque a mensagem é a única coisa que separa "você não pode" de
+"o sistema quebrou" — e quem recebe acaba relatando um defeito que não existe.
+
+Agora essas ações **devolvem** o erro em vez de lançá-lo, e a frase chega
+inteira à tela. Vale para aprovar e pagar compra, decidir cotação, excluir RDO,
+desvincular cliente e ativar orçamento.
+
+De quebra, dois ajustes que apareceram no caminho: **desvincular cliente** não
+olhava o resultado da ação — podia falhar e a tela recarregava como se tivesse
+dado certo, com o cliente ainda lá; e quando um pagamento é recusado **depois**
+do comprovante subir, o arquivo agora é removido em vez de ficar órfão no
+armazenamento.
+
+---
+
 ## 26/11/2026 — Diário no calendário e lápis visível
 
 ### O lápis de corrigir o nome do cliente estava invisível

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Send, Undo2 } from "lucide-react";
 import { marcarPagamentoEnviado } from "@/app/actions/compras";
+import { toast } from "sonner";
 
 /**
  * Registra que o pagamento da parcela foi lançado.
@@ -35,7 +36,8 @@ export function PagamentoEnviadoParcela({
 
     startTransition(async () => {
       try {
-        await marcarPagamentoEnviado(compraId, parcelaId, !enviado);
+        const r = await marcarPagamentoEnviado(compraId, parcelaId, !enviado);
+        if (r?.error) { toast.error(r.error); return; }
       } catch (erro) {
         alert(erro instanceof Error ? erro.message : "Não foi possível registrar o envio.");
       }

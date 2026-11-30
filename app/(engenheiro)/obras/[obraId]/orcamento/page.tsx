@@ -24,6 +24,8 @@ import { VersaoHistorico } from "@/components/orcamento/versao-historico";
 import { buscarTodasAsLinhas } from "@/lib/supabase/buscar-tudo";
 import type { OrcamentoVersaoStatus } from "@/lib/types/database.types";
 import { AjudaDaPagina } from "@/components/ui/ajuda-da-pagina";
+import { BotaoExcluir } from "@/components/ui/botao-excluir";
+import { excluirOrcamento } from "@/app/actions/orcamento";
 
 function formatCurrency(value: number) {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -342,9 +344,29 @@ export default async function OrcamentoObraPage({
                   ? ` — referência ${formatDateBR(versaoAtiva.mes_referencia)}`
                   : ""}
             </p>
-            {!versaoRascunho && (
-              <CriarRascunhoButton obraId={obraId} copiarDaAtiva label="Editar orçamento" />
-            )}
+            {/*
+              A lixeira no fim da linha, como em toda exclusão deste sistema.
+              
+              O caminho normal de trocar um orçamento é criar uma revisão e
+              ativá-la — a antiga vira "substituída" e fica no histórico. Isto
+              aqui é para o outro caso: a versão criada ERRADA, que não deveria
+              virar histórico de nada. Até existir, um orçamento ativo criado
+              por engano só saía por acesso direto ao banco.
+              
+              Quem decide se pode é a RPC `excluir_orcamento` (0086): ela
+              recusa, nomeando os vínculos, se alguma compra, proposta ou
+              tarefa estiver amarrada aos itens.
+            */}
+            <div className="flex items-center gap-1">
+              {!versaoRascunho && (
+                <CriarRascunhoButton obraId={obraId} copiarDaAtiva label="Editar orçamento" />
+              )}
+              <BotaoExcluir
+                rotulo="Excluir este orçamento"
+                confirmacao={`Excluir o orçamento ativo da obra? Os ${itensAtiva?.length ?? 0} itens vão junto, e não dá para desfazer.\n\nSe você quer apenas REVISAR o orçamento, cancele e use "Editar orçamento": a versão atual vira histórico em vez de sumir.`}
+                acao={excluirOrcamento.bind(null, obraId, versaoAtiva.id)}
+              />
+            </div>
           </div>
 
           {/* 1. O orçamento em si — é o que se vem ver. Mesmo layout do rascunho. */}

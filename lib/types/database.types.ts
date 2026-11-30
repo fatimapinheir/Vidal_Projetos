@@ -1712,6 +1712,18 @@ export interface Database {
         Args: { p_obra_id: string | null };
         Returns: undefined;
       };
+      /**
+       * Apaga uma versão de orçamento e seus itens (0086).
+       *
+       * A trava mora na função, não na Server Action: `orcamento_itens` some em
+       * cascata, mas `compra_itens`, `cotacao_proposta_itens` e
+       * `cronograma_tarefas` apontam para os itens com `NO ACTION`. Ela recusa
+       * com uma mensagem que NOMEIA quantos vínculos existem em cada lugar.
+       */
+      excluir_orcamento: {
+        Args: { p_versao_id: string };
+        Returns: undefined;
+      };
       /** Quem administra permissões (0082). Não olha `role`. */
       is_admin: {
         Args: Record<string, never>;

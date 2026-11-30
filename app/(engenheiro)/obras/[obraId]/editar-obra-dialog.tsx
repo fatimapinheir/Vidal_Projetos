@@ -84,8 +84,18 @@ export function EditarObraDialog({
     if (!confirm(`Remover o acesso de ${nome} a esta obra? A conta dele continua existindo.`)) {
       return;
     }
-    startTransition(() => {
-      desvincularCliente(obra.id, clienteId).then(() => router.refresh());
+    startTransition(async () => {
+      /*
+        Antes era `.then(() => router.refresh())`, sem olhar o resultado: a ação
+        podia recusar — por permissão ou por erro — e a tela recarregava como se
+        tivesse dado certo, com o cliente ainda lá. Silêncio é pior que erro.
+      */
+      const r = await desvincularCliente(obra.id, clienteId);
+      if (r?.error) {
+        toast.error(r.error);
+        return;
+      }
+      router.refresh();
     });
   }
 

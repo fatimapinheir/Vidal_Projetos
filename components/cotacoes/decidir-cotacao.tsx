@@ -46,7 +46,8 @@ export function EscolherPropostaBotao({
   function handleEscolher() {
     iniciar(async () => {
       try {
-        await escolherPropostaAction(propostaId);
+        const r = await escolherPropostaAction(propostaId);
+        if (r?.error) { toast.error(r.error); return; }
         // Sem toast de sucesso: a ação redireciona para a ordem de compra
         // criada, e a tela nova já é a confirmação.
       } catch (err) {
@@ -111,7 +112,8 @@ export function RecusarCotacaoBotao({ cotacaoId }: { cotacaoId: string }) {
   function handleRecusar(formData: FormData) {
     iniciar(async () => {
       try {
-        await recusarCotacaoAction(cotacaoId, formData);
+        const r = await recusarCotacaoAction(cotacaoId, formData);
+        if (r?.error) { toast.error(r.error); return; }
         toast.success("Cotação recusada.");
         setOpen(false);
         router.refresh();

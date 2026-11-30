@@ -90,7 +90,12 @@ export function PagarParcelaDialog({
       }
 
       try {
-        await pagarParcelaAction(compraId, parcelaId, caminho);
+        const r = await pagarParcelaAction(compraId, parcelaId, caminho);
+        if (r?.error) {
+          if (caminho) await removerArquivosDoStorage("comprovantes-pagamento", [caminho]);
+          setErro(r.error);
+          return;
+        }
         toast.success("Parcela marcada como paga.");
         setArquivo(null);
         setAberto(false);
