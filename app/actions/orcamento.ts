@@ -12,6 +12,7 @@ import type { ItemPlanilha } from "@/components/upload/spreadsheet-upload-wizard
 import type { Database } from "@/lib/types/database.types";
 import { ETAPAS_ORCAMENTO, TEMPLATE_RESIDENCIAL, type ParametrosObra } from "@/lib/orcamento/templates";
 import { exigirPermissao } from "@/lib/auth/permissoes";
+import { mesmaEtapa, semNumeroEtapa } from "@/lib/orcamento/numeracao";
 
 async function requireRascunho(supabase: Awaited<ReturnType<typeof createClient>>, versaoId: string) {
   const { data: versao } = await supabase
@@ -69,6 +70,40 @@ async function declararEtapas(
 
   if (error) return { adicionadas: 0, error: "Não foi possível registrar as etapas." };
   return { adicionadas: faltando.length, error: null };
+}
+
+/**
+ * Põe os números das etapas em sequência: 01..NN, na ordem em que estão.
+ *
+ * Roda depois de TODA mudança no roteiro — criar rascunho, adicionar ou
+ * remover etapa, importar planilha, aplicar template, mover um item para outra
+ * etapa. É o que mantém a promessa de que o número é do sistema e não do
+ * usuário: apagar a etapa 5 fecha o buraco na hora, em vez de deixar 04, 06.
+ *
+ * O trabalho é do banco (`renumerar_etapas_orcamento`, 0087) porque o nome da
+ * etapa vive em dois lugares — o array da versão e o campo de cada item — e os
+ * dois têm de mudar na MESMA transação. Feito daqui em duas escritas, uma
+ * falha no meio partiria cada etapa em duas: a declarada com o número novo e a
+ * dos itens com o velho.
+ *
+ * Erro não interrompe quem chamou. A ação principal (o item que entrou, a
+ * etapa que saiu) já aconteceu e está certa; o que falhou é a numeração, que a
+ * próxima mudança conserta. Derrubar a ação por causa disso trocaria um defeito
+ * cosmético por perda de trabalho.
+ */
+async function renumerarEtapas(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  versaoId: string
+) {
+  const { error } = await supabase.rpc("renumerar_etapas_orcamento", {
+    p_versao_id: versaoId,
+  });
+  if (error) {
+    console.error("Não foi possível renumerar as etapas do orçamento", {
+      versaoId,
+      erro: error.message,
+    });
+  }
 }
 
 export async function criarRascunho(
@@ -158,6 +193,15 @@ export async function criarRascunho(
         .filter((nome): nome is string => !!nome);
 
       await declararEtapas(supabase, novaVersao.id, [...ativa.etapas, ...etapasDosItens]);
+
+      /*
+       * O rascunho nasce renumerado, e é aqui que a numeração torta dos
+       * orçamentos antigos se resolve: a ativa pode ter 01, 02, 04, 07 — ou
+       * duas etapas numeradas 19, como a BRENA E THIAGO tinha —, e a cópia sai
+       * 01..NN. A ativa não é tocada: os números que o cliente já viu só mudam
+       * quando a revisão for ativada.
+       */
+      await renumerarEtapas(supabase, novaVersao.id);
     }
   }
 
@@ -249,7 +293,10 @@ export async function adicionarItemOrcamento(
 
   // Item que cita etapa garante a etapa no roteiro: é o que mantém o grupo na
   // tela depois, quando esse item for removido.
-  if (parsed.data.etapa) await declararEtapas(supabase, versaoId, [parsed.data.etapa]);
+  if (parsed.data.etapa) {
+    await declararEtapas(supabase, versaoId, [parsed.data.etapa]);
+    await renumerarEtapas(supabase, versaoId);
+  }
 
   revalidatePath(`/obras/${obraId}/orcamento`);
   return { error: null, success: true };
@@ -304,24 +351,34 @@ export async function ativarOrcamento(obraId: string, versaoId: string) {
 
   const supabase = await createClient();
 
-  await requireRascunho(supabase, versaoId);
+  /*
+   * Uma chamada só, e isso conserta dois defeitos de uma vez.
+   *
+   * ERAM DUAS ESCRITAS SOLTAS: uma marcando a ativa como substituída, outra
+   * promovendo o rascunho. Entre as duas a obra fica sem orçamento ativo, e se
+   * a segunda falhasse ficaria assim — comparativo zerado, portal do cliente
+   * vazio, e nada na tela dizendo por quê. Os erros das duas também eram
+   * ignorados.
+   *
+   * E o rascunho agora chega com as etapas RENUMERADAS, então o nome da etapa
+   * mudou — "18. INSTALAÇÃO ÁGUA QUENTE" virou "15. INSTALAÇÃO ÁGUA QUENTE".
+   * As ordens de compra e as cotações guardam esse nome como vínculo; a função
+   * no banco as remapeia na mesma transação, pelo nome sem o número. Sem isso,
+   * o quadro "Orçado × comprado" racharia em duas linhas por etapa: uma com
+   * orçamento e sem gasto, outra com gasto e sem orçamento.
+   *
+   * A verificação de "é rascunho" e de "tem ao menos um item" também mora lá,
+   * porque é lá que vale: feita aqui, seria fachada para quem chamasse a API
+   * direto.
+   */
+  const { error } = await supabase.rpc("ativar_orcamento_versao", {
+    p_versao_id: versaoId,
+  });
 
-  const { count } = await supabase
-    .from("orcamento_itens")
-    .select("*", { count: "exact", head: true })
-    .eq("orcamento_versao_id", versaoId);
-
-  if (!count) {
-    throw new Error("Adicione ao menos um item antes de ativar o orçamento.");
-  }
-
-  await supabase
-    .from("orcamento_versoes")
-    .update({ status: "substituida" })
-    .eq("obra_id", obraId)
-    .eq("status", "ativa");
-
-  await supabase.from("orcamento_versoes").update({ status: "ativa" }).eq("id", versaoId);
+  // Devolvida e não lançada, pela mesma razão da permissão acima: "adicione ao
+  // menos um item antes de ativar" é uma frase para ser lida, e o Next redige
+  // em produção tudo o que a Server Action lança.
+  if (error) return { error: error.message };
 
   revalidatePath(`/obras/${obraId}/orcamento`);
   revalidatePath(`/obras/${obraId}`);
@@ -455,6 +512,12 @@ export async function importarPlanilhaParaRascunho(
 
   if (etapasDaPlanilha.length) {
     await declararEtapas(supabase, versaoId, etapasDaPlanilha);
+    /*
+     * A planilha traz a numeração dela, e ela costuma estar furada — é de uma
+     * planilha que vieram as duas etapas "19." da BRENA E THIAGO. Aqui a
+     * ordem da planilha é respeitada e só o número é refeito.
+     */
+    await renumerarEtapas(supabase, versaoId);
   }
 
   await supabase.from("orcamento_mapeamentos").upsert({
@@ -618,6 +681,8 @@ export async function aplicarTemplateOrcamento(
   );
   if (erroEtapas) return { error: erroEtapas };
 
+  await renumerarEtapas(supabase, versaoId);
+
   revalidatePath(`/obras/${obraId}/orcamento`);
   return { error: null, criados: linhas.length, semPreco, etapasAdicionadas: adicionadas };
 }
@@ -684,13 +749,20 @@ export async function atualizarItemOrcamento(
   // Mover um item para uma etapa que só existia em outro item registra a etapa.
   if (parsed.data.etapa) {
     await declararEtapas(supabase, item.orcamento_versao_id, [parsed.data.etapa]);
+    await renumerarEtapas(supabase, item.orcamento_versao_id);
   }
 
   revalidatePath(`/obras/${obraId}/orcamento`);
   return { error: null, success: true };
 }
 
-/** Acrescenta uma etapa vazia ao rascunho. */
+/**
+ * Acrescenta uma etapa ao fim do roteiro do rascunho.
+ *
+ * O número é posto pela renumeração, não pelo que a pessoa digita: quem
+ * escreve "11. FORRO" ou só "FORRO" chega no mesmo lugar, e o número é o da
+ * posição em que a etapa de fato ficou.
+ */
 export async function adicionarEtapaOrcamento(
   obraId: string,
   versaoId: string,
@@ -699,7 +771,15 @@ export async function adicionarEtapaOrcamento(
   await requireRole("engenheiro");
   const supabase = await createClient();
 
-  const limpo = nome.trim();
+  /*
+   * O número que a pessoa digitou é descartado AQUI, e não depois.
+   *
+   * Se entrasse no banco com o prefixo, a conferência de nome repetido logo
+   * abaixo olharia o texto inteiro — e "FORRO" passaria por novo num roteiro
+   * que já tem "11. FORRO", porque as duas cadeias são diferentes. A etapa
+   * nasceria duplicada, e renumerar depois só daria dois números a ela.
+   */
+  const limpo = semNumeroEtapa(nome.trim());
   if (!limpo) return { error: "Informe o nome da etapa." };
 
   const { data: versao } = await supabase
@@ -709,7 +789,9 @@ export async function adicionarEtapaOrcamento(
     .single();
 
   if (!versao) return { error: "Versão não encontrada." };
-  if (versao.etapas.includes(limpo)) return { error: "Essa etapa já existe." };
+
+  const repetida = versao.etapas.find((e) => mesmaEtapa(e, limpo));
+  if (repetida) return { error: `Essa etapa já existe no roteiro, como "${repetida}".` };
 
   const { error } = await supabase
     .from("orcamento_versoes")
@@ -717,6 +799,44 @@ export async function adicionarEtapaOrcamento(
     .eq("id", versaoId);
 
   if (error) return { error: "Não foi possível criar a etapa." };
+
+  await renumerarEtapas(supabase, versaoId);
+
+  revalidatePath(`/obras/${obraId}/orcamento`);
+  return { error: null };
+}
+
+/**
+ * Sobe ou desce uma etapa uma posição no roteiro.
+ *
+ * Existe porque a numeração passou a obedecer a POSIÇÃO. Sem um jeito de mexer
+ * na ordem, isso viraria camisa de força: a CASA THAIS E RAFA tinha a
+ * "06. ESQUADRIAS DE ACM" na sexta posição, depois da ALUMÍNIO, e renumerar
+ * apenas gravaria esse engano com número novo. Mover é como se desfaz.
+ *
+ * A troca e a renumeração acontecem na mesma transação, no banco
+ * (`mover_etapa_orcamento`, 0087): meia operação deixaria a ordem nova com os
+ * números velhos.
+ */
+export async function moverEtapaOrcamento(
+  obraId: string,
+  versaoId: string,
+  nome: string,
+  direcao: "cima" | "baixo"
+): Promise<{ error: string | null }> {
+  await requireRole("engenheiro");
+  const supabase = await createClient();
+
+  const { error } = await supabase.rpc("mover_etapa_orcamento", {
+    p_versao_id: versaoId,
+    p_etapa: nome,
+    p_delta: direcao === "cima" ? -1 : 1,
+  });
+
+  // A mensagem vem do banco e é para ser lida ("esta versão está ativa", "essa
+  // etapa não está no roteiro"). DEVOLVIDA, não lançada: o Next redige o que é
+  // lançado em Server Action quando está em produção.
+  if (error) return { error: error.message };
 
   revalidatePath(`/obras/${obraId}/orcamento`);
   return { error: null };
@@ -761,6 +881,11 @@ export async function removerEtapaOrcamento(
     .eq("id", versaoId);
 
   if (error) return { error: "Não foi possível remover a etapa." };
+
+  // Tirar a 05 fecha o buraco: a 06 passa a ser a 05, e assim por diante. Era
+  // isto que não acontecia, e é por isso que os três orçamentos de produção
+  // chegaram a 30/11/2026 com 01, 02, 04, 07.
+  await renumerarEtapas(supabase, versaoId);
 
   revalidatePath(`/obras/${obraId}/orcamento`);
   return { error: null };

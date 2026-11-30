@@ -16,7 +16,12 @@ import { TemplateDialog } from "./template-dialog";
 import { CriarRascunhoButton } from "./criar-rascunho-button";
 import { CopiarDeOutraObraDialog } from "@/components/obras/copiar-de-outra-obra-dialog";
 import { AtivarOrcamentoButton, DescartarRascunhoButton, RemoverItemButton } from "./rascunho-actions";
-import { AdicionarItemNaEtapa, NovaEtapaButton, RemoverEtapaButton } from "@/components/orcamento/etapa-acoes";
+import {
+  AdicionarItemNaEtapa,
+  MoverEtapaButtons,
+  NovaEtapaButton,
+  RemoverEtapaButton,
+} from "@/components/orcamento/etapa-acoes";
 import { EditarItemDialog } from "@/components/orcamento/editar-item-dialog";
 import { ListaPorEtapa } from "@/components/orcamento/lista-por-etapa";
 import { DashboardOrcamento } from "@/components/orcamento/dashboard-orcamento";
@@ -282,7 +287,8 @@ export default async function OrcamentoObraPage({
             <div className="flex flex-wrap items-center gap-2">
               <NovaEtapaButton obraId={obraId} versaoId={versaoRascunho.id} />
               <p className="text-xs text-muted-foreground">
-                Itens entram dentro de cada etapa, pelo botão &ldquo;Adicionar item&rdquo;.
+                Itens entram dentro de cada etapa, pelo botão &ldquo;Adicionar item&rdquo;. O
+                número da etapa é do sistema: use as setas para mudar a ordem e ele se refaz.
               </p>
             </div>
 
@@ -291,6 +297,13 @@ export default async function OrcamentoObraPage({
                 itens={itensRascunho ?? []}
                 etapasDeclaradas={versaoRascunho.etapas}
                 rotuloTotal="Total do rascunho"
+                /*
+                  A conferência vale para o RASCUNHO, que é onde se revisa. A
+                  chave é a versão: cada revisão começa com a conferência
+                  limpa, porque conferir a revisão passada não diz nada sobre
+                  esta.
+                */
+                conferencia={versaoRascunho.id}
                 acoesItem={(item) => (
                   <>
                     <EditarItemDialog
@@ -301,15 +314,31 @@ export default async function OrcamentoObraPage({
                     <RemoverItemButton obraId={obraId} itemId={item.id} />
                   </>
                 )}
-                acoesEtapa={(etapa, itens) =>
-                  etapa !== "Sem etapa" && !itens.length ? (
-                    <RemoverEtapaButton
+                acoesEtapa={(etapa, itens) => (
+                  <>
+                    {/*
+                      O índice vem do roteiro DECLARADO, não da ordem em que a
+                      tela desenhou os grupos: etapa que só existe dentro de
+                      item entra no fim da tela sem estar no roteiro, e mover
+                      uma coisa que não tem posição não quer dizer nada. Para
+                      essas, `indexOf` devolve -1 e as setas não aparecem.
+                    */}
+                    <MoverEtapaButtons
                       obraId={obraId}
                       versaoId={versaoRascunho.id}
                       etapa={etapa}
+                      indice={versaoRascunho.etapas.indexOf(etapa)}
+                      total={versaoRascunho.etapas.length}
                     />
-                  ) : null
-                }
+                    {etapa !== "Sem etapa" && !itens.length && (
+                      <RemoverEtapaButton
+                        obraId={obraId}
+                        versaoId={versaoRascunho.id}
+                        etapa={etapa}
+                      />
+                    )}
+                  </>
+                )}
                 rodapeEtapa={(etapa) =>
                   etapa !== "Sem etapa" ? (
                     <AdicionarItemNaEtapa

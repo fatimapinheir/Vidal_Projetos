@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/table";
 import { EtapaColapsavel } from "./etapa-colapsavel";
 import { ControleEtapas } from "./controle-etapas";
+import { CheckboxItem, ConferenciaProvider, ResumoConferencia } from "./conferencia";
 
 export type ItemDaLista = {
   id: string;
@@ -63,6 +64,7 @@ export function ListaPorEtapa({
   acoesItem,
   acoesEtapa,
   rodapeEtapa,
+  conferencia = null,
   rotuloTotal = "Total",
   destacarTotal = false,
 }: {
@@ -74,13 +76,23 @@ export function ListaPorEtapa({
   acoesEtapa?: (etapa: string, itens: ItemDaLista[]) => ReactNode;
   /** Linha ao fim de cada etapa (adicionar item). */
   rodapeEtapa?: (etapa: string, itens: ItemDaLista[]) => ReactNode;
+  /**
+   * O id da versão liga a conferência "já conferi" — a coluna de marcação e a
+   * cor da faixa de etapa. `null` desliga.
+   *
+   * É prop explícita, e não derivada de `editavel`, porque são coisas
+   * diferentes: a lista do orçamento ATIVO não é editável e um dia pode querer
+   * a conferência; um rascunho que fosse só leitura não deveria perdê-la.
+   */
+  conferencia?: string | null;
   rotuloTotal?: string;
   destacarTotal?: boolean;
 }) {
   const grupos = agruparPorEtapa(itens, etapasDeclaradas);
   const total = itens.reduce((soma, item) => soma + item.preco_total, 0);
   const editavel = !!acoesItem || !!acoesEtapa || !!rodapeEtapa;
-  const colunas = editavel ? 7 : 6;
+  const conferindo = !!conferencia;
+  const colunas = 6 + (editavel ? 1 : 0) + (conferindo ? 1 : 0);
 
   if (!grupos.size) {
     return (
@@ -92,115 +104,135 @@ export function ListaPorEtapa({
 
   return (
     <ControleEtapas quantidadeDeEtapas={grupos.size}>
-      {/*
-        `bg-card` explícito: a mesma lista aparece dentro de um Card (no
-        rascunho) e solta sobre o degradê da página (no ativo). Sem uma
-        superfície própria, o `bg-muted/40` da faixa de etapa rendia tons
-        diferentes nos dois lugares e a etapa deixava de se separar dos itens
-        no orçamento ativo.
-      */}
-      <div className="overflow-x-auto rounded-xl border bg-card shadow-xs">
-        <Table className="min-w-[52rem] table-fixed">
-          <colgroup>
-            <col className="w-24" />
-            <col />
-            <col className="w-16" />
-            <col className="w-24" />
-            <col className="w-32" />
-            <col className="w-32" />
-            {editavel && <col className="w-20" />}
-          </colgroup>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Código</TableHead>
-              <TableHead>Descrição</TableHead>
-              <TableHead>Un.</TableHead>
-              <TableHead className="text-right">Qtd.</TableHead>
-              <TableHead className="text-right">Preço unit.</TableHead>
-              <TableHead className="text-right">Total</TableHead>
-              {editavel && <TableHead />}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {[...grupos].map(([etapa, itensDaEtapa]) => {
-              const subtotal = itensDaEtapa.reduce((soma, item) => soma + item.preco_total, 0);
-              return (
-                <EtapaColapsavel
-                  key={etapa}
-                  etapa={etapa}
-                  quantidade={itensDaEtapa.length}
-                  subtotal={moeda(subtotal)}
-                  colunas={colunas}
-                  acoes={acoesEtapa?.(etapa, itensDaEtapa)}
-                  rodape={
-                    rodapeEtapa && (
-                      <TableRow className="hover:bg-transparent">
-                        <TableCell colSpan={colunas} className="py-1.5">
-                          <span className="flex flex-wrap items-center gap-2">
-                            {!itensDaEtapa.length && (
-                              <span className="text-xs text-muted-foreground">
-                                Nenhum item nesta etapa ainda.
-                              </span>
-                            )}
-                            {rodapeEtapa(etapa, itensDaEtapa)}
-                          </span>
+      <ConferenciaProvider versaoId={conferencia}>
+        <ResumoConferencia
+          etapas={[...grupos].map(([etapa, itensDaEtapa]) => ({
+            etapa,
+            ids: itensDaEtapa.map((item) => item.id),
+          }))}
+        />
+        {/*
+          `bg-card` explícito: a mesma lista aparece dentro de um Card (no
+          rascunho) e solta sobre o degradê da página (no ativo). Sem uma
+          superfície própria, o `bg-muted/40` da faixa de etapa rendia tons
+          diferentes nos dois lugares e a etapa deixava de se separar dos itens
+          no orçamento ativo.
+        */}
+        <div className="overflow-x-auto rounded-xl border bg-card shadow-xs">
+          <Table className="min-w-[52rem] table-fixed">
+            <colgroup>
+              {conferindo && <col className="w-10" />}
+              <col className="w-24" />
+              <col />
+              <col className="w-16" />
+              <col className="w-24" />
+              <col className="w-32" />
+              <col className="w-32" />
+              {editavel && <col className="w-20" />}
+            </colgroup>
+            <TableHeader>
+              <TableRow>
+                {conferindo && (
+                  <TableHead>
+                    <span className="sr-only">Conferido</span>
+                  </TableHead>
+                )}
+                <TableHead>Código</TableHead>
+                <TableHead>Descrição</TableHead>
+                <TableHead>Un.</TableHead>
+                <TableHead className="text-right">Qtd.</TableHead>
+                <TableHead className="text-right">Preço unit.</TableHead>
+                <TableHead className="text-right">Total</TableHead>
+                {editavel && <TableHead />}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {[...grupos].map(([etapa, itensDaEtapa]) => {
+                const subtotal = itensDaEtapa.reduce((soma, item) => soma + item.preco_total, 0);
+                return (
+                  <EtapaColapsavel
+                    key={etapa}
+                    etapa={etapa}
+                    quantidade={itensDaEtapa.length}
+                    subtotal={moeda(subtotal)}
+                    colunas={colunas}
+                    idsDosItens={itensDaEtapa.map((item) => item.id)}
+                    acoes={acoesEtapa?.(etapa, itensDaEtapa)}
+                    rodape={
+                      rodapeEtapa && (
+                        <TableRow className="hover:bg-transparent">
+                          <TableCell colSpan={colunas} className="py-1.5">
+                            <span className="flex flex-wrap items-center gap-2">
+                              {!itensDaEtapa.length && (
+                                <span className="text-xs text-muted-foreground">
+                                  Nenhum item nesta etapa ainda.
+                                </span>
+                              )}
+                              {rodapeEtapa(etapa, itensDaEtapa)}
+                            </span>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    }
+                  >
+                    {itensDaEtapa.map((item) => (
+                      <TableRow key={item.id}>
+                        {conferindo && (
+                          <TableCell className="pr-0 align-middle">
+                            <CheckboxItem id={item.id} rotulo={item.descricao} />
+                          </TableCell>
+                        )}
+                        <TableCell className="truncate text-xs text-muted-foreground">
+                          {item.codigo_sinapi ?? "—"}
                         </TableCell>
+                        <TableCell className="truncate" title={item.descricao}>
+                          {item.descricao}
+                        </TableCell>
+                        <TableCell className="text-xs">{item.unidade}</TableCell>
+                        <TableCell className="text-right tabular-nums">{item.quantidade}</TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {moeda(item.preco_unitario)}
+                        </TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">
+                          {moeda(item.preco_total)}
+                        </TableCell>
+                        {editavel && (
+                          <TableCell className="text-right">
+                            <span className="flex items-center justify-end gap-1">
+                              {acoesItem?.(item)}
+                            </span>
+                          </TableCell>
+                        )}
                       </TableRow>
-                    )
-                  }
-                >
-                  {itensDaEtapa.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell className="truncate text-xs text-muted-foreground">
-                        {item.codigo_sinapi ?? "—"}
-                      </TableCell>
-                      <TableCell className="truncate" title={item.descricao}>
-                        {item.descricao}
-                      </TableCell>
-                      <TableCell className="text-xs">{item.unidade}</TableCell>
-                      <TableCell className="text-right tabular-nums">{item.quantidade}</TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {moeda(item.preco_unitario)}
-                      </TableCell>
-                      <TableCell className="text-right font-medium tabular-nums">
-                        {moeda(item.preco_total)}
-                      </TableCell>
-                      {editavel && (
-                        <TableCell className="text-right">
-                          <span className="flex items-center justify-end gap-1">
-                            {acoesItem?.(item)}
-                          </span>
-                        </TableCell>
-                      )}
-                    </TableRow>
-                  ))}
-                </EtapaColapsavel>
-              );
-            })}
+                    ))}
+                  </EtapaColapsavel>
+                );
+              })}
 
-            <TableRow
-              className={
-                destacarTotal
-                  ? "border-t-2 border-primary/40 bg-primary/5 hover:bg-primary/5"
-                  : "bg-muted/40 hover:bg-muted/40"
-              }
-            >
-              <TableCell colSpan={colunas - 1} className="font-semibold">
-                {rotuloTotal}
-              </TableCell>
-              <TableCell
+              <TableRow
                 className={
                   destacarTotal
-                    ? "text-right font-heading text-base font-semibold tabular-nums"
-                    : "text-right font-semibold tabular-nums"
+                    ? "border-t-2 border-primary/40 bg-primary/5 hover:bg-primary/5"
+                    : "bg-muted/40 hover:bg-muted/40"
                 }
               >
-                {moeda(total)}
-              </TableCell>
-            </TableRow>
-          </TableBody>
-        </Table>
-      </div>
+                <TableCell colSpan={colunas - 1} className="font-semibold">
+                  {rotuloTotal}
+                </TableCell>
+                <TableCell
+                  className={
+                    destacarTotal
+                      ? "text-right font-heading text-base font-semibold tabular-nums"
+                      : "text-right font-semibold tabular-nums"
+                  }
+                >
+                  {moeda(total)}
+                </TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+        </div>
+      </ConferenciaProvider>
     </ControleEtapas>
   );
 }

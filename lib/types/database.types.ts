@@ -1724,6 +1724,34 @@ export interface Database {
         Args: { p_versao_id: string };
         Returns: undefined;
       };
+      /** O nome da etapa sem o prefixo "NN. " (0087). */
+      orcamento_etapa_sem_numero: {
+        Args: { p_nome: string };
+        Returns: string;
+      };
+      /**
+       * Põe as etapas de um RASCUNHO em 01..NN pela posição, arrastando
+       * `orcamento_itens.etapa` junto, numa transação só (0087). Recusa versão
+       * ativa ou substituída. Devolve a lista nova.
+       */
+      renumerar_etapas_orcamento: {
+        Args: { p_versao_id: string };
+        Returns: string[];
+      };
+      /** Sobe (-1) ou desce (1) uma etapa do rascunho e renumera (0087). */
+      mover_etapa_orcamento: {
+        Args: { p_versao_id: string; p_etapa: string; p_delta: number };
+        Returns: string[];
+      };
+      /**
+       * Promove um rascunho a ativo numa transação só e remapeia
+       * `compras.orcamento_etapa` e `cotacoes.orcamento_etapa` quando a
+       * numeração da etapa mudou (0087). Exige a permissão orcamento.ativar.
+       */
+      ativar_orcamento_versao: {
+        Args: { p_versao_id: string };
+        Returns: undefined;
+      };
       /** Quem administra permissões (0082). Não olha `role`. */
       is_admin: {
         Args: Record<string, never>;

@@ -149,6 +149,26 @@ async function copiarOrcamento(
     if (error) return { error: "Não foi possível copiar os itens do orçamento." };
   }
 
+  /*
+   * O rascunho copiado nasce renumerado.
+   *
+   * A numeração da obra de ORIGEM não serve para o destino: ela já vem com os
+   * buracos de tudo o que foi apagado lá, e foi assim que a BRENA E THIAGO
+   * recebeu 01, 02, 04, 07 — e duas etapas numeradas 19 — ao ser copiada da
+   * CASA THAIS E RAFA. A ordem da origem é respeitada; só o número é refeito.
+   */
+  const { error: erroNumeracao } = await supabase.rpc("renumerar_etapas_orcamento", {
+    p_versao_id: nova.id,
+  });
+  if (erroNumeracao) {
+    // A cópia já está de pé e correta; só a numeração ficou como veio. Não é
+    // motivo para desfazer o trabalho — a próxima mudança no roteiro conserta.
+    console.error("Não foi possível renumerar as etapas do orçamento copiado", {
+      versaoId: nova.id,
+      erro: erroNumeracao.message,
+    });
+  }
+
   return { itens: itens?.length ?? 0, etapas: versaoOrigem.etapas.length };
 }
 
