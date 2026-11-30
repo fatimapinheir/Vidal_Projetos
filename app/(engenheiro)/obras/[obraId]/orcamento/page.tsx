@@ -287,8 +287,7 @@ export default async function OrcamentoObraPage({
             <div className="flex flex-wrap items-center gap-2">
               <NovaEtapaButton obraId={obraId} versaoId={versaoRascunho.id} />
               <p className="text-xs text-muted-foreground">
-                Itens entram dentro de cada etapa, pelo botão &ldquo;Adicionar item&rdquo;. O
-                número da etapa é do sistema: use as setas para mudar a ordem e ele se refaz.
+                Itens entram dentro de cada etapa, pelo botão &ldquo;Adicionar item&rdquo;.
               </p>
             </div>
 

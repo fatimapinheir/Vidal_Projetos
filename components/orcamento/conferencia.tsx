@@ -258,7 +258,15 @@ export function ContadorConferidos({
   );
 }
 
-/** O placar da revisão, acima da tabela. */
+/**
+ * O placar da revisão, acima da tabela.
+ *
+ * Só o placar. Havia aqui uma legenda explicando que verde é conferido e
+ * salmão é o que falta — e ela foi tirada: a cor já diz isso no instante em que
+ * a pessoa marca o primeiro item, e a frase ficava ocupando a largura da tela
+ * para sempre, para ser lida uma vez. Interface que se explica dentro de si
+ * mesma é interface que não confia no que desenhou.
+ */
 export function ResumoConferencia({
   etapas,
 }: {
@@ -270,26 +278,17 @@ export function ResumoConferencia({
   const conferidas = etapas.filter(({ etapa, ids }) => etapaConferida(marcados, etapa, ids)).length;
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <p className="text-xs text-muted-foreground">
-        Marque o que já conferiu. A faixa da etapa fica{" "}
-        <span className="rounded bg-sucesso/15 px-1 font-medium text-sucesso">verde</span> quando
-        todos os itens dela estão conferidos e{" "}
-        <span className="rounded bg-destructive/15 px-1 font-medium text-destructive">salmão</span>{" "}
-        enquanto falta algum. A marcação fica neste navegador.
-      </p>
-      <div className="flex items-center gap-2">
-        {pronta && (
-          <span className="text-xs font-medium tabular-nums">
-            {conferidas} de {etapas.length} {etapas.length === 1 ? "etapa" : "etapas"}
-          </span>
-        )}
-        {conferidas > 0 && (
-          <Button type="button" variant="ghost" size="sm" onClick={limpar}>
-            <Eraser className="size-4" aria-hidden /> Limpar marcações
-          </Button>
-        )}
-      </div>
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      {pronta && (
+        <span className="text-xs font-medium tabular-nums">
+          {conferidas} de {etapas.length} {etapas.length === 1 ? "etapa" : "etapas"} conferidas
+        </span>
+      )}
+      {conferidas > 0 && (
+        <Button type="button" variant="ghost" size="sm" onClick={limpar}>
+          <Eraser className="size-4" aria-hidden /> Limpar marcações
+        </Button>
+      )}
     </div>
   );
 }
