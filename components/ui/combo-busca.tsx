@@ -28,9 +28,8 @@ function normalizar(texto: string) {
  * preenchendo a ordem, e mandar o engenheiro para a tela de cadastro perderia
  * o formulário inteiro.
  *
- * O valor viaja num `<input type="hidden">`, então o formulário em volta
- * continua sendo um formulário comum — nada de estado compartilhado com a
- * página.
+ * O valor viaja num input escondido, então o formulário em volta continua
+ * sendo um formulário comum — nada de estado compartilhado com a página.
  */
 export function ComboBusca({
   name,
@@ -123,7 +122,41 @@ export function ComboBusca({
 
   return (
     <div ref={caixaRef} className="relative">
-      <input type="hidden" name={name} value={valor} required={required} />
+      {/*
+        ESCONDIDO POR CSS, e não `type="hidden"`. A diferença decide se o
+        `required` funciona.
+        
+        Campo `type="hidden"` é BARRADO da validação do navegador pela
+        especificação: o atributo `required` nele é inerte, e o formulário se
+        considera válido com o campo vazio. Era o caso aqui, e o estrago
+        apareceu no lançamento financeiro — o Ardiles preenchia tudo, não
+        escolhia o fornecedor, e o envio passava. O servidor recusava com
+        "Selecione um fornecedor", o React 19 limpava o formulário depois da
+        ação, e o que ele via era a descrição sumindo sem explicação.
+        
+        Escondido por CSS o campo continua sendo validado, e o navegador para o
+        envio apontando para cá — antes de qualquer ida ao servidor e antes de
+        qualquer coisa ser perdida.
+        
+        Três detalhes que parecem supérfluos e não são:
+        
+        - NADA de `readOnly`: campo somente-leitura também é barrado da
+          validação, e desfaria tudo isto de novo.
+        - `size-px` e não `size-0`: o navegador precisa conseguir ancorar o
+          balão de aviso em algum lugar. Com tamanho zero ele recusa, e aí o
+          envio é bloqueado EM SILÊNCIO — pior que o defeito original.
+        - `onChange` vazio: o valor é controlado pelo pai; sem ele o React
+          reclama de campo controlado sem manipulador.
+      */}
+      <input
+        name={name}
+        value={valor}
+        required={required}
+        onChange={() => {}}
+        tabIndex={-1}
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-0 left-3 size-px opacity-0"
+      />
 
       <button
         type="button"

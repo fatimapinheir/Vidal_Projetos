@@ -226,7 +226,22 @@ export async function criarLancamento(
     .select("id")
     .single();
 
-  if (error || !compra) return { error: "Não foi possível registrar o lançamento." };
+  if (error || !compra) {
+    /*
+     * A mensagem na tela é genérica de propósito — erro cru do Postgres não
+     * diz nada a quem está lançando. Mas ela também não dizia nada a QUEM
+     * CONSERTA: quando o Ardiles relatou "não está lançando", em 02/12/2026,
+     * o que se sabia era exatamente isto e nada mais. O registro põe o motivo
+     * real no log da função, que é onde se procura depois.
+     */
+    console.error("Falha ao registrar lançamento", {
+      obraId,
+      motivo: error?.message,
+      detalhe: error?.details,
+      codigo: error?.code,
+    });
+    return { error: "Não foi possível registrar o lançamento." };
+  }
 
   const erroAnexos = await salvarAnexosDaCompra(
     supabase,
@@ -252,7 +267,15 @@ export async function criarLancamento(
       ordem: i + 1,
     }))
   );
-  if (erroItens) return { error: "Não foi possível salvar os itens do lançamento." };
+  if (erroItens) {
+    console.error("Falha ao salvar itens do lançamento", {
+      obraId,
+      motivo: erroItens.message,
+      detalhe: erroItens.details,
+      codigo: erroItens.code,
+    });
+    return { error: "Não foi possível salvar os itens do lançamento." };
+  }
 
   // Relê o total já recalculado pelo gatilho: é ele que a parcela precisa
   // espelhar — senão o pagamento diria um número e a soma dos itens diria
@@ -433,7 +456,15 @@ export async function atualizarLancamento(
       ordem: i + 1,
     }))
   );
-  if (erroItens) return { error: "Não foi possível salvar os itens do lançamento." };
+  if (erroItens) {
+    console.error("Falha ao salvar itens do lançamento", {
+      compraId,
+      motivo: erroItens.message,
+      detalhe: erroItens.details,
+      codigo: erroItens.code,
+    });
+    return { error: "Não foi possível salvar os itens do lançamento." };
+  }
 
   const { data: atualizada } = await supabase
     .from("compras")
