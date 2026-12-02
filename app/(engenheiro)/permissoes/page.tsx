@@ -34,7 +34,7 @@ export default async function PermissoesPage() {
     await Promise.all([
       supabase
         .from("profiles")
-        .select("id, nome, email, administrador, papeis")
+        .select("id, nome, email, administrador, assina_propostas, papeis")
         .contains("papeis", ["engenheiro"])
         .order("nome"),
       supabase.from("permissoes_catalogo").select("*").order("ordem"),

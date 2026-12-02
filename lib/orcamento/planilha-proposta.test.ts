@@ -30,7 +30,12 @@ function proposta(): DadosProposta {
     versaoStatus: "ativa",
     etapas,
     total: totalDaProposta(etapas),
-    responsavel: { nome: "Thiago Vidal Martins", crea: "384875CE", telefone: "85989352458" },
+    responsavel: {
+      nome: "ARDILES VIDAL MACIEL",
+      cargo: "CEO A2 Construtora",
+      crea: null,
+      telefone: "11964359402",
+    },
     assinaturaUrl: null,
     logoEmpresaUrl: null,
   };

@@ -22,8 +22,13 @@ export type DadosProposta = {
   versaoStatus: string;
   etapas: EtapaDaProposta[];
   total: number;
-  /** Quem assina: o responsável técnico da obra (0081), como no RDO. */
-  responsavel: { nome: string; crea: string | null; telefone: string | null };
+  /** Quem assina a proposta — ver `assinanteDaProposta`. */
+  responsavel: {
+    nome: string;
+    cargo: string | null;
+    crea: string | null;
+    telefone: string | null;
+  };
   assinaturaUrl: string | null;
   logoEmpresaUrl: string | null;
 };
@@ -45,6 +50,44 @@ const COLUNAS_ITEM = "id, descricao, unidade, quantidade, preco_unitario, preco_
  * de cada um. Proposta a partir do rascunho é o caso normal, não a exceção —
  * manda-se a proposta e ativa-se o orçamento quando ela é aceita.
  */
+
+/**
+ * Quem assina a proposta.
+ *
+ * NÃO é o responsável técnico, e essa foi a correção de 02/12/2026: o
+ * orçamento é negociação financeira, e quem fecha preço é o dono da
+ * construtora. Na A2 são duas pessoas — Ardiles assina a proposta, Thiago
+ * assina o RDO.
+ *
+ * Quem é fica em `profiles.assina_propostas`, que admite no máximo um (0088).
+ * Sem ninguém marcado, cai no responsável técnico da obra: é o comportamento
+ * certo para uma instalação onde a mesma pessoa faz as duas coisas, e evita que
+ * a proposta saia sem assinatura nenhuma enquanto alguém não configura.
+ *
+ * Pelo client administrativo, como no RDO: o bucket `assinaturas` só libera o
+ * arquivo para o dono, e `profiles` de outra pessoa é invisível ao cliente.
+ */
+async function assinanteDaProposta(
+  admin: ReturnType<typeof createAdminClient>,
+  responsavelTecnicoId: string | null
+) {
+  const { data: designado } = await admin
+    .from("profiles")
+    .select("nome, cargo, crea, telefone, assinatura_path, logo_path")
+    .eq("assina_propostas", true)
+    .maybeSingle();
+
+  if (designado) return designado;
+  if (!responsavelTecnicoId) return null;
+
+  const { data: tecnico } = await admin
+    .from("profiles")
+    .select("nome, cargo, crea, telefone, assinatura_path, logo_path")
+    .eq("id", responsavelTecnicoId)
+    .maybeSingle();
+
+  return tecnico;
+}
 export async function carregarProposta(
   supabase: SupabaseClient,
   obraId: string,
@@ -96,41 +139,48 @@ export async function carregarProposta(
       .join(" e ") || "—";
 
   const admin = createAdminClient();
-  let responsavel = { nome: "—", crea: null as string | null, telefone: null as string | null };
+  const assinante = await assinanteDaProposta(admin, obra.responsavel_tecnico_id);
+
+  let responsavel = {
+    nome: "—",
+    cargo: null as string | null,
+    crea: null as string | null,
+    telefone: null as string | null,
+  };
   let assinaturaUrl: string | null = null;
-  let logoEmpresaUrl: string | null = null;
 
-  if (obra.responsavel_tecnico_id) {
-    const { data: assinante } = await admin
-      .from("profiles")
-      .select("nome, crea, telefone, assinatura_path, logo_path")
-      .eq("id", obra.responsavel_tecnico_id)
-      .maybeSingle();
-
-    if (assinante) {
-      responsavel = {
-        nome: assinante.nome,
-        crea: assinante.crea,
-        telefone: assinante.telefone,
-      };
-      if (assinante.assinatura_path) {
-        const { data: url } = await admin.storage
-          .from("assinaturas")
-          .createSignedUrl(assinante.assinatura_path, 60 * 30);
-        assinaturaUrl = url?.signedUrl ?? null;
-      }
-      /*
-       * A logo por URL pública, não assinada — o bucket `logos` é público
-       * (0051). Uma proposta salva em PDF e reaberta semanas depois continua
-       * mostrando a marca; com link assinado, a imagem morreria junto com a
-       * validade dele.
-       */
-      if (assinante.logo_path) {
-        logoEmpresaUrl = admin.storage.from("logos").getPublicUrl(assinante.logo_path)
-          .data.publicUrl;
-      }
+  if (assinante) {
+    responsavel = {
+      nome: assinante.nome,
+      cargo: assinante.cargo,
+      crea: assinante.crea,
+      telefone: assinante.telefone,
+    };
+    if (assinante.assinatura_path) {
+      const { data: url } = await admin.storage
+        .from("assinaturas")
+        .createSignedUrl(assinante.assinatura_path, 60 * 30);
+      assinaturaUrl = url?.signedUrl ?? null;
     }
   }
+
+  /*
+   * A LOGO não vem de quem assina — vem da empresa.
+   *
+   * São coisas diferentes, e misturá-las foi o que fez a proposta sair sem
+   * marca quando quem assina não tem logo no perfil (é o caso do Ardiles). A
+   * `logo_da_empresa` (0051) já responde "qual é a marca desta instalação",
+   * e é a mesma que o menu e o RDO usam.
+   *
+   * URL pública, não assinada: o bucket `logos` é público, e uma proposta
+   * salva em PDF e reaberta semanas depois continua mostrando a marca — com
+   * link assinado, a imagem morreria junto com a validade dele.
+   */
+  const { data: empresa } = await admin.rpc("logo_da_empresa");
+  const logoPath = (Array.isArray(empresa) ? empresa[0] : empresa)?.logo_path ?? null;
+  const logoEmpresaUrl = logoPath
+    ? admin.storage.from("logos").getPublicUrl(logoPath).data.publicUrl
+    : null;
 
   const etapas = agruparProposta(itens, versao.etapas ?? []);
   const tipo = (obra.obra_tipos as unknown as { nome: string } | null)?.nome ?? null;

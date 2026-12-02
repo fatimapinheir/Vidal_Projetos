@@ -128,24 +128,6 @@
   padding: 9mm 14mm 0;
 }
 
-/*
- * A marca d'água — o "A" gigante que o modelo tem ao fundo.
- *
- * A logo enviada é BRANCA (nasceu para o menu escuro), então `invert` a torna
- * escura e a opacidade baixa a deixa no cinza do modelo. Fica atrás de tudo e
- * fora do fluxo, e `aria-hidden` no HTML: é textura, não informação.
- */
-.proposta-marca-dagua {
-  position: absolute;
-  left: -14mm;
-  bottom: 10mm;
-  width: 150mm;
-  opacity: 0.035;
-  filter: invert(1);
-  pointer-events: none;
-  z-index: 0;
-}
-
 .proposta-dados {
   position: relative;
   z-index: 1;
@@ -342,7 +324,7 @@
 }
 
 .proposta-assinatura img {
-  height: 16mm;
+  height: 20mm;
   width: auto;
   display: block;
   margin-bottom: 1mm;

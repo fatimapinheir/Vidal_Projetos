@@ -44,6 +44,32 @@ export async function definirPermissaoAction(
 }
 
 /**
+ * Define quem assina as propostas de orçamento.
+ *
+ * `null` desmarca, e aí a proposta volta a cair no responsável técnico da obra.
+ * Um por vez: a RPC limpa os outros na mesma transação, porque o índice único
+ * parcial (0088) não aceita dois marcados nem por um instante.
+ *
+ * Não é permissão, e por isso não entra no catálogo: permissão responde "pode
+ * fazer?", e isto responde "é quem?".
+ */
+export async function definirAssinanteDaPropostaAction(
+  usuarioId: string | null
+): Promise<PermissaoState> {
+  await requireRole("engenheiro");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("definir_assinante_da_proposta", {
+    p_usuario: usuarioId,
+  });
+
+  if (error) return { error: error.message };
+
+  revalidatePath("/permissoes");
+  return { error: null };
+}
+
+/**
  * Promove ou rebaixa um administrador.
  *
  * As travas (não tirar a própria, nunca deixar zero) estão na RPC e não aqui,

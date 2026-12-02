@@ -18,6 +18,13 @@ const perfilSchema = z.object({
     .trim()
     .optional()
     .transform((v) => (v ? v : null)),
+  // Impresso sob a assinatura da PROPOSTA (0088). Texto livre: "CEO",
+  // "Diretor comercial", "Sócio-administrador" — não é lista fechada.
+  cargo: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v ? v : null)),
 });
 
 export type PerfilFormState = { error: string | null; success?: boolean };
@@ -33,6 +40,7 @@ export async function atualizarPerfil(
     nome: formData.get("nome"),
     telefone: formData.get("telefone") || undefined,
     crea: formData.get("crea") || undefined,
+    cargo: formData.get("cargo") || undefined,
   });
 
   if (!parsed.success) {

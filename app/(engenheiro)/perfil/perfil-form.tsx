@@ -17,7 +17,7 @@ import { atualizarPerfil } from "@/app/actions/perfil";
 export function PerfilForm({
   inicial,
 }: {
-  inicial: { nome: string; telefone: string; crea: string; email: string };
+  inicial: { nome: string; telefone: string; crea: string; cargo: string; email: string };
 }) {
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -54,6 +54,20 @@ export function PerfilForm({
             <FieldLabel htmlFor="telefone">Telefone</FieldLabel>
             <Input id="telefone" name="telefone" defaultValue={inicial.telefone} />
           </div>
+        </Field>
+
+        <Field>
+          <FieldLabel htmlFor="cargo">Cargo</FieldLabel>
+          <Input
+            id="cargo"
+            name="cargo"
+            defaultValue={inicial.cargo}
+            placeholder="CEO A2 Construtora"
+          />
+          <FieldDescription>
+            Sai abaixo da sua assinatura na proposta de orçamento. O CREA acima é o do RDO —
+            são documentos diferentes, e quem assina cada um pode ser outra pessoa.
+          </FieldDescription>
         </Field>
 
         <Field>

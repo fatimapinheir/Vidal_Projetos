@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   definirPermissaoAction,
   definirAdministradorAction,
+  definirAssinanteDaPropostaAction,
 } from "@/app/actions/permissoes";
 
 type Usuario = {
@@ -14,6 +15,7 @@ type Usuario = {
   nome: string;
   email: string | null;
   administrador: boolean;
+  assina_propostas: boolean;
 };
 type ItemCatalogo = {
   acao: string;
@@ -52,6 +54,13 @@ export function MatrizDePermissoes({
   const [admins, setAdmins] = useState(
     () => new Set(usuarios.filter((u) => u.administrador).map((u) => u.id))
   );
+  /*
+   * Quem assina a proposta: um só, por isso um id e não um conjunto. `null` é
+   * "ninguém marcado", e aí a proposta cai no responsável técnico da obra.
+   */
+  const [assinante, setAssinante] = useState<string | null>(
+    () => usuarios.find((u) => u.assina_propostas)?.id ?? null
+  );
   const [, iniciar] = useTransition();
 
   /*
@@ -82,6 +91,20 @@ export function MatrizDePermissoes({
           else proximo.add(k);
           return proximo;
         });
+      }
+    });
+  }
+
+  function escolherAssinante(usuarioId: string, virar: boolean) {
+    const anterior = assinante;
+    const proximo = virar ? usuarioId : null;
+    setAssinante(proximo);
+
+    iniciar(async () => {
+      const { error } = await definirAssinanteDaPropostaAction(proximo);
+      if (error) {
+        toast.error(error);
+        setAssinante(anterior);
       }
     });
   }
@@ -144,6 +167,37 @@ export function MatrizDePermissoes({
                 checked={admins.has(u.id)}
                 onCheckedChange={(v) => alternarAdmin(u.id, v)}
                 aria-label={`Administrador: ${u.nome}`}
+              />
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/*
+        Quem assina a proposta NÃO é uma permissão, e por isso fica fora da
+        matriz: permissão responde "pode fazer?", e isto responde "é quem?".
+        Mora nesta tela porque é aqui que se decide papel de gente, e é a tela
+        que só administrador abre.
+      */}
+      <section className="rounded-lg border p-4">
+        <h2 className="font-heading text-lg">Quem assina as propostas</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          A assinatura e o cargo que saem no rodapé da proposta de orçamento. É
+          negociação financeira, então costuma ser quem fecha preço — não o
+          responsável técnico da obra, que é quem assina o RDO. Sem ninguém
+          marcado, a proposta cai no responsável técnico.
+        </p>
+        <ul className="mt-4 flex flex-col divide-y">
+          {usuarios.map((u) => (
+            <li key={u.id} className="flex items-center justify-between gap-4 py-2.5">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{u.nome}</p>
+                <p className="truncate text-xs text-muted-foreground">{u.email}</p>
+              </div>
+              <Switch
+                checked={assinante === u.id}
+                onCheckedChange={(v) => escolherAssinante(u.id, v)}
+                aria-label={`Assina as propostas: ${u.nome}`}
               />
             </li>
           ))}

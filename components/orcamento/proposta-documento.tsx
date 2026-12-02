@@ -101,16 +101,6 @@ function Folha({
       <Faixa dados={dados} />
 
       <div className="proposta-corpo">
-        {/*
-          `<img>` cru em vez de `next/image`, pela mesma razão do RDO: esta
-          folha vira PDF, e o componente do Next entrega a imagem por uma rota
-          do servidor — num PDF reaberto depois, essa rota não responde mais.
-        */}
-        {dados.logoEmpresaUrl && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={dados.logoEmpresaUrl} alt="" aria-hidden className="proposta-marca-dagua" />
-        )}
-
         {primeira && <Dados dados={dados} detalhada={detalhada} />}
 
         <table className={`proposta-tabela${detalhada ? " proposta-tabela--detalhada" : ""}`}>
@@ -241,7 +231,13 @@ function Assinatura({ dados }: { dados: DadosProposta }) {
           <img src={dados.assinaturaUrl} alt="" />
         )}
         <p className="nome">{dados.responsavel.nome}</p>
-        <p className="cargo">Responsável técnico</p>
+        {/*
+          O cargo é de quem assina, e por isso vem do perfil — "CEO A2
+          Construtora" no caso do dono. Estava escrito "Responsável técnico"
+          fixo aqui, e isso era errado duas vezes: rotulava o dono de técnico, e
+          tratava como constante algo que muda de empresa para empresa.
+        */}
+        {dados.responsavel.cargo && <p className="cargo">{dados.responsavel.cargo}</p>}
       </div>
       <div className="proposta-contato">
         {dados.responsavel.crea && <div>CREA {dados.responsavel.crea}</div>}

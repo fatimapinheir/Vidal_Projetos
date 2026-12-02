@@ -75,6 +75,15 @@ export interface Database {
           crea: string | null;
           assinatura_path: string | null;
           logo_path: string | null;
+          /**
+           * Assina as propostas de orçamento (0088). No máximo um perfil por
+           * instalação — um índice único parcial garante. É outra pergunta que
+           * `responsavel_tecnico_id` da obra: quem fecha PREÇO não é
+           * necessariamente quem responde pela execução.
+           */
+          assina_propostas: boolean;
+          /** Cargo impresso sob a assinatura da proposta (0088). */
+          cargo: string | null;
           created_at: string;
         };
         Insert: {
@@ -92,6 +101,8 @@ export interface Database {
           crea?: string | null;
           assinatura_path?: string | null;
           logo_path?: string | null;
+          assina_propostas?: boolean;
+          cargo?: string | null;
           created_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["profiles"]["Insert"]>;
@@ -1765,6 +1776,15 @@ export interface Database {
       pode: {
         Args: { p_acao: string };
         Returns: boolean;
+      };
+      /**
+       * Define o único perfil que assina as propostas de orçamento (0088).
+       * `null` desmarca todos, e aí a proposta cai no responsável técnico da
+       * obra. Lança quando quem chama não administra.
+       */
+      definir_assinante_da_proposta: {
+        Args: { p_usuario: string | null };
+        Returns: undefined;
       };
       /** Lança quando quem chama não administra, ou o alvo não é engenheiro (0082). */
       definir_permissao: {

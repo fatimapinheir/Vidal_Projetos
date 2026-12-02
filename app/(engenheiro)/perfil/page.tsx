@@ -11,7 +11,7 @@ export default async function PerfilPage() {
 
   const { data: dados } = await supabase
     .from("profiles")
-    .select("nome, telefone, email, crea, assinatura_path, logo_path")
+    .select("nome, telefone, email, crea, cargo, assinatura_path, logo_path")
     .eq("id", profile.id)
     .single();
 
@@ -49,6 +49,7 @@ export default async function PerfilPage() {
               nome: dados?.nome ?? "",
               telefone: dados?.telefone ?? "",
               crea: dados?.crea ?? "",
+              cargo: dados?.cargo ?? "",
               email: dados?.email ?? "",
             }}
           />
