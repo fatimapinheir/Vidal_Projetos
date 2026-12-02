@@ -15,6 +15,7 @@ import { formatDateBR } from "@/lib/format-date";
 import { buscarItensDaVersao } from "@/app/actions/orcamento";
 import { BotaoExcluir } from "@/components/ui/botao-excluir";
 import { excluirOrcamento } from "@/app/actions/orcamento";
+import { numeroDoItem } from "@/lib/orcamento/numeracao";
 
 type ItemDaVersao = {
   id: string;
@@ -40,6 +41,24 @@ const moeda = (v: number) => v.toLocaleString("pt-BR", { style: "currency", curr
  * só são buscadas no primeiro clique, e ficam em memória depois dele — reabrir
  * não vai ao servidor de novo.
  */
+/**
+ * Põe o número em cada item, contando a posição DENTRO da etapa.
+ *
+ * A lista aqui é corrida, não agrupada, então a posição não é o índice da
+ * linha: é quantos itens daquela mesma etapa já passaram. Os itens chegam na
+ * ordem da versão (`ordem`), que é a mesma ordem em que a tela do orçamento os
+ * desenha — então o número bate entre as duas telas.
+ */
+function numerar<T extends { etapa: string | null }>(itens: T[]) {
+  const posicoes = new Map<string, number>();
+  return itens.map((item) => {
+    const chave = item.etapa ?? "";
+    const posicao = (posicoes.get(chave) ?? 0) + 1;
+    posicoes.set(chave, posicao);
+    return { item, numero: numeroDoItem(item.etapa, posicao) };
+  });
+}
+
 export function VersaoHistorico({
   obraId,
   versao,
@@ -137,7 +156,7 @@ export function VersaoHistorico({
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Código</TableHead>
+                    <TableHead>Nº</TableHead>
                     <TableHead>Descrição</TableHead>
                     <TableHead>Etapa</TableHead>
                     <TableHead>Un.</TableHead>
@@ -147,9 +166,9 @@ export function VersaoHistorico({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {itens.map((item) => (
+                  {numerar(itens).map(({ item, numero }) => (
                     <TableRow key={item.id}>
-                      <TableCell className="text-xs">{item.codigo_sinapi ?? "—"}</TableCell>
+                      <TableCell className="text-xs tabular-nums">{numero ?? "—"}</TableCell>
                       <TableCell className="max-w-64 truncate">{item.descricao}</TableCell>
                       <TableCell>
                         {item.etapa ? <Badge variant="outline">{item.etapa}</Badge> : "—"}

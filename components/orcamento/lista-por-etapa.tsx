@@ -10,6 +10,7 @@ import {
 import { EtapaColapsavel } from "./etapa-colapsavel";
 import { ControleEtapas } from "./controle-etapas";
 import { CheckboxItem, ConferenciaProvider, ResumoConferencia } from "./conferencia";
+import { ehNumeracaoDeItem, numeroDoItem } from "@/lib/orcamento/numeracao";
 
 export type ItemDaLista = {
   id: string;
@@ -92,6 +93,7 @@ export function ListaPorEtapa({
   const total = itens.reduce((soma, item) => soma + item.preco_total, 0);
   const editavel = !!acoesItem || !!acoesEtapa || !!rodapeEtapa;
   const conferindo = !!conferencia;
+
   const colunas = 6 + (editavel ? 1 : 0) + (conferindo ? 1 : 0);
 
   if (!grupos.size) {
@@ -122,7 +124,7 @@ export function ListaPorEtapa({
           <Table className="min-w-[52rem] table-fixed">
             <colgroup>
               {conferindo && <col className="w-10" />}
-              <col className="w-24" />
+              <col className="w-16" />
               <col />
               <col className="w-16" />
               <col className="w-24" />
@@ -137,7 +139,7 @@ export function ListaPorEtapa({
                     <span className="sr-only">Conferido</span>
                   </TableHead>
                 )}
-                <TableHead>Código</TableHead>
+                <TableHead>Nº</TableHead>
                 <TableHead>Descrição</TableHead>
                 <TableHead>Un.</TableHead>
                 <TableHead className="text-right">Qtd.</TableHead>
@@ -175,18 +177,39 @@ export function ListaPorEtapa({
                       )
                     }
                   >
-                    {itensDaEtapa.map((item) => (
+                    {itensDaEtapa.map((item, posicao) => (
                       <TableRow key={item.id}>
                         {conferindo && (
                           <TableCell className="pr-0 align-middle">
                             <CheckboxItem id={item.id} rotulo={item.descricao} />
                           </TableCell>
                         )}
-                        <TableCell className="truncate text-xs text-muted-foreground">
-                          {item.codigo_sinapi ?? "—"}
+                        {/*
+                          O número vem da POSIÇÃO na etapa, não do banco: assim
+                          ele acompanha apagar, mover e renumerar sem ninguém
+                          precisar reescrever nada. Ver `numeroDoItem`.
+                        */}
+                        <TableCell className="truncate text-xs tabular-nums text-muted-foreground">
+                          {numeroDoItem(item.etapa, posicao + 1) ?? "—"}
                         </TableCell>
+                        {/*
+                          O código SINAPI vem JUNTO da descrição, não em coluna
+                          própria. Dos 2.639 itens da base, dez têm código de
+                          verdade — uma coluna para eles seria 24 mm de traço em
+                          todas as outras linhas. Aqui ele aparece onde existe e
+                          não ocupa nada onde não existe.
+
+                          Código que parece numeração de planilha ("5.11") não
+                          entra: é a cópia velha do número que a coluna "Nº" já
+                          calcula, e mostrá-la seria exibir a confusão em dobro.
+                        */}
                         <TableCell className="truncate" title={item.descricao}>
                           {item.descricao}
+                          {item.codigo_sinapi && !ehNumeracaoDeItem(item.codigo_sinapi) && (
+                            <span className="ml-2 text-xs text-muted-foreground tabular-nums">
+                              SINAPI {item.codigo_sinapi}
+                            </span>
+                          )}
                         </TableCell>
                         <TableCell className="text-xs">{item.unidade}</TableCell>
                         <TableCell className="text-right tabular-nums">{item.quantidade}</TableCell>

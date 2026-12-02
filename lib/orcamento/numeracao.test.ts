@@ -5,6 +5,8 @@ import {
   comNumeroEtapa,
   renumerarEtapas,
   mesmaEtapa,
+  numeroDoItem,
+  ehNumeracaoDeItem,
 } from "./numeracao";
 
 describe("semNumeroEtapa", () => {
@@ -132,5 +134,56 @@ describe("mesmaEtapa", () => {
 
   it("nomes diferentes seguem diferentes", () => {
     expect(mesmaEtapa("19. INSTALAÇÃO ESGOTO", "19. INSTALAÇÃO AR CONDICIONADO")).toBe(false);
+  });
+});
+
+describe("numeroDoItem", () => {
+  it("descende do número da etapa, pela posição", () => {
+    expect(numeroDoItem("06. IMPERMEABILIZAÇÃO", 1)).toBe("6.1");
+    expect(numeroDoItem("06. IMPERMEABILIZAÇÃO", 3)).toBe("6.3");
+    expect(numeroDoItem("15. GRANITOS E MÁRMORES", 12)).toBe("15.12");
+  });
+
+  it("não carrega o zero à esquerda da etapa", () => {
+    // A etapa é "06." porque a coluna alinha; o item é "6.1" porque é como se
+    // lê e como a planilha de origem escrevia.
+    expect(numeroDoItem("06. FORRO", 2)).toBe("6.2");
+  });
+
+  it("item sem etapa não tem número", () => {
+    expect(numeroDoItem(null, 1)).toBeNull();
+    expect(numeroDoItem("Sem etapa", 1)).toBeNull();
+    expect(numeroDoItem("FORRO", 1)).toBeNull();
+  });
+
+  it("acompanha a etapa quando ela é renumerada", () => {
+    // O defeito que isto conserta: a etapa virou 06 e os itens continuavam 7.x.
+    const antes = numeroDoItem("07. IMPERMEABILIZAÇÃO", 1);
+    const depois = numeroDoItem("06. IMPERMEABILIZAÇÃO", 1);
+    expect(antes).toBe("7.1");
+    expect(depois).toBe("6.1");
+  });
+});
+
+describe("ehNumeracaoDeItem", () => {
+  it("reconhece a numeração que entrou na coluna de código", () => {
+    expect(ehNumeracaoDeItem("5.11")).toBe(true);
+    expect(ehNumeracaoDeItem("7.1")).toBe(true);
+    expect(ehNumeracaoDeItem("19.40")).toBe(true);
+  });
+
+  it("não esconde código SINAPI de verdade", () => {
+    // Os dois únicos códigos reais da base em 02/12/2026.
+    expect(ehNumeracaoDeItem("34353")).toBe(false);
+    expect(ehNumeracaoDeItem("34357")).toBe(false);
+    // E os formatos que a SINAPI usa para composição.
+    expect(ehNumeracaoDeItem("74209/001")).toBe(false);
+    expect(ehNumeracaoDeItem("C1234")).toBe(false);
+    expect(ehNumeracaoDeItem("100.1234")).toBe(false);
+  });
+
+  it("vazio não é numeração", () => {
+    expect(ehNumeracaoDeItem(null)).toBe(false);
+    expect(ehNumeracaoDeItem("")).toBe(false);
   });
 });

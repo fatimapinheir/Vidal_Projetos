@@ -74,3 +74,45 @@ export function mesmaEtapa(a: string, b: string): boolean {
     sensitivity: "accent",
   }) === 0;
 }
+
+/**
+ * O número do item — "6.1" — é CALCULADO, nunca guardado.
+ *
+ * Diferente do número da etapa, que vive dentro do nome porque o nome é chave
+ * (ver o topo deste arquivo), o número do item não é chave de nada: nenhuma
+ * compra, cotação ou tarefa aponta para ele. Então não há motivo para guardá-lo
+ * — e guardá-lo foi exatamente o que deu errado.
+ *
+ * O QUE ACONTECEU: a numeração das planilhas de origem ("5.11", "7.1") foi
+ * importada para `orcamento_itens.codigo_sinapi`, que é a coluna do código da
+ * tabela SINAPI. Dali em diante ela virou uma fotografia: apagar uma etapa,
+ * mover outra, acrescentar um item — nada tocava nesses números. Em 02/12/2026,
+ * nos três orçamentos ativos de produção, 394 dos 538 números guardados já
+ * apontavam para a etapa errada. A etapa "06. IMPERMEABILIZAÇÃO" mostrava
+ * itens 7.1, 7.2 e 7.3, e os itens acrescentados à mão não mostravam nada.
+ *
+ * Calculado, o número não tem como envelhecer.
+ */
+export function numeroDoItem(etapa: string | null, posicao: number): string | null {
+  const daEtapa = etapa ? numeroDaEtapa(etapa) : null;
+  // Item fora do roteiro ("Sem etapa") não tem de que número descender. Melhor
+  // nenhum número do que um número que não se liga a etapa nenhuma.
+  if (!daEtapa) return null;
+  return `${Number(daEtapa)}.${posicao}`;
+}
+
+/**
+ * Esse "código" é, na verdade, numeração de planilha?
+ *
+ * Distingue o que foi importado para a coluna errada ("5.11") de um código
+ * SINAPI de verdade ("34353", "74209/001"). A regra é estreita de propósito —
+ * um a dois dígitos, ponto, até três dígitos — porque errar para o lado de
+ * esconder um código real é pior do que deixar passar um número.
+ *
+ * Existe para a tela não mostrar os dois lados da mesma confusão: o número
+ * calculado numa coluna e a cópia velha dele na outra.
+ */
+export function ehNumeracaoDeItem(codigo: string | null): boolean {
+  if (!codigo) return false;
+  return /^\s*\d{1,2}\.\d{1,3}\s*$/.test(codigo);
+}
