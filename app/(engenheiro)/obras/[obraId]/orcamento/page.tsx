@@ -24,6 +24,7 @@ import {
 } from "@/components/orcamento/etapa-acoes";
 import { EditarItemDialog } from "@/components/orcamento/editar-item-dialog";
 import { ListaPorEtapa } from "@/components/orcamento/lista-por-etapa";
+import { ExportarOrcamento } from "@/components/orcamento/exportar-orcamento";
 import { DashboardOrcamento } from "@/components/orcamento/dashboard-orcamento";
 import { VersaoHistorico } from "@/components/orcamento/versao-historico";
 import { buscarTodasAsLinhas } from "@/lib/supabase/buscar-tudo";
@@ -279,6 +280,11 @@ export default async function OrcamentoObraPage({
                 versaoId={versaoRascunho.id}
                 metragem={obraCadastro?.metragem_quadrada ?? null}
               />
+              {/*
+                Exportar o RASCUNHO é o caso normal, não a exceção: manda-se a
+                proposta ao cliente e ativa-se o orçamento quando ela é aceita.
+              */}
+              <ExportarOrcamento obraId={obraId} versaoId={versaoRascunho.id} />
               <DescartarRascunhoButton obraId={obraId} versaoId={versaoRascunho.id} />
               <AtivarOrcamentoButton obraId={obraId} versaoId={versaoRascunho.id} />
             </div>
@@ -386,6 +392,7 @@ export default async function OrcamentoObraPage({
               tarefa estiver amarrada aos itens.
             */}
             <div className="flex items-center gap-1">
+              <ExportarOrcamento obraId={obraId} versaoId={versaoAtiva.id} />
               {!versaoRascunho && (
                 <CriarRascunhoButton obraId={obraId} copiarDaAtiva label="Editar orçamento" />
               )}

@@ -1,0 +1,445 @@
+/*
+ * A folha da proposta de orçamento.
+ *
+ * Segue o modelo que a A2 fazia à mão no Canva: faixa escura com o nome da
+ * obra, bloco DADOS, tabela de faixas alternadas, TOTAL e assinatura. As cores
+ * foram amostradas do PDF original, pixel a pixel, e estão em hex literal — não
+ * nos tokens do tema — porque o papel é sempre branco: a proposta impressa no
+ * tema escuro sairia com fundo preto.
+ *
+ * TUDO em milímetros. Este arquivo descreve um documento A4, não uma tela, e
+ * `mm` é a unidade em que ele foi desenhado: a faixa tem 45 mm, a linha da
+ * tabela tem 16 mm, e é dessas medidas que `paginarEtapas` deriva quantas
+ * linhas cabem por folha. Trocar para `px` separaria o cálculo do desenho.
+ */
+
+.proposta-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  /*
+   * A folha tem 210 mm fixos — é um documento, não um layout fluido. Numa tela
+   * estreita ela não cabe, e sem esta rolagem PRÓPRIA quem manda é o
+   * `overflow-x-hidden` do `<main>`: a metade direita da proposta ficaria
+   * invisível no celular, sem barra nenhuma dizendo que há mais.
+   */
+  overflow-x: auto;
+}
+
+.proposta-acoes {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+/*
+ * A folha é uma página A4 de verdade, com medida fixa.
+ *
+ * Na tela ela aparece inteira, com sombra, e encolhe junto com a janela por
+ * `zoom` — não por `transform: scale`, que deixaria o espaço original reservado
+ * e abriria um vão enorme embaixo de cada folha.
+ */
+.proposta {
+  --navy: #26313e;
+  --azul-fundo: #0b324a;
+  --dourado: #a9894b;
+  --faixa-a: #dbe5eb;
+  --faixa-b: #f6f6f6;
+  --tinta: #1f2a33;
+
+  font-family: var(--font-proposta), "Poppins", system-ui, sans-serif;
+  color: var(--tinta);
+  background: #fff;
+}
+
+.proposta-folha {
+  position: relative;
+  width: 210mm;
+  /*
+   * `min-height` e não `height`: se uma etapa de nome muito longo quebrar em
+   * duas linhas, a folha cresce e empurra para a página seguinte. Com altura
+   * fixa e `overflow: hidden`, a linha sumiria do documento — e sumir de um
+   * documento assinado é o pior defeito possível aqui.
+   */
+  min-height: 297mm;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 2px 18px rgb(0 0 0 / 12%);
+}
+
+.proposta-folha + .proposta-folha {
+  margin-top: 1rem;
+}
+
+/* ---------------------------------------------------------------- faixa --- */
+
+.proposta-faixa {
+  flex: 0 0 auto;
+  height: 45mm;
+  background: var(--navy);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8mm;
+  padding: 0 12mm 0 14mm;
+}
+
+.proposta-rotulo {
+  margin: 0;
+  font-size: 6.4mm;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--dourado);
+  line-height: 1;
+}
+
+/* O corpo vem do componente: nome comprido pede letra menor (ver
+   `tamanhoDoTitulo`). Aqui fica só o que não depende do comprimento. */
+.proposta-obra {
+  margin: 1.5mm 0 0;
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.005em;
+  text-transform: uppercase;
+}
+
+/* Altura fixa, largura livre: a logo enviada pode ter qualquer proporção, e é
+   a altura que precisa casar com a do bloco de texto ao lado. */
+.proposta-logo {
+  height: 20mm;
+  width: auto;
+  flex: 0 0 auto;
+  object-fit: contain;
+}
+
+/* ------------------------------------------------------------- miolo ----- */
+
+.proposta-corpo {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  padding: 9mm 14mm 0;
+}
+
+/*
+ * A marca d'água — o "A" gigante que o modelo tem ao fundo.
+ *
+ * A logo enviada é BRANCA (nasceu para o menu escuro), então `invert` a torna
+ * escura e a opacidade baixa a deixa no cinza do modelo. Fica atrás de tudo e
+ * fora do fluxo, e `aria-hidden` no HTML: é textura, não informação.
+ */
+.proposta-marca-dagua {
+  position: absolute;
+  left: -14mm;
+  bottom: 10mm;
+  width: 150mm;
+  opacity: 0.035;
+  filter: invert(1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.proposta-dados {
+  position: relative;
+  z-index: 1;
+  margin: 0 0 7mm;
+}
+
+.proposta-dados h2 {
+  margin: 0 0 2mm;
+  font-size: 4.6mm;
+  font-weight: 700;
+  color: var(--navy);
+  letter-spacing: 0.02em;
+}
+
+.proposta-dados p {
+  margin: 0;
+  font-size: 3.5mm;
+  line-height: 1.75;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+}
+
+/* ------------------------------------------------------------ tabela ----- */
+
+.proposta-tabela {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.proposta-tabela th {
+  background: var(--navy);
+  color: #fff;
+  font-size: 3.8mm;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-align: left;
+  padding: 5.5mm 7mm;
+  text-transform: uppercase;
+}
+
+/*
+ * Alinhamento à direita, e NADA de largura aqui.
+ *
+ * A largura morava nesta regra, e com isso valia para as quatro colunas
+ * numéricas da detalhada — 4 × 52 mm atravessavam a folha e a coluna
+ * "Investimento" saía cortada pela direita, num documento que o cliente
+ * recebe. Quem manda na largura é o `<colgroup>` de cada modo, que é onde a
+ * soma das colunas pode ser conferida de uma olhada.
+ */
+.proposta-tabela th.valor,
+.proposta-tabela td.valor,
+.proposta-tabela th.num,
+.proposta-tabela td.num {
+  text-align: right;
+}
+
+.proposta-tabela td {
+  font-size: 3.6mm;
+  letter-spacing: 0.015em;
+  padding: 4.6mm 7mm;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+/*
+ * A alternância é por `nth-child`, e não por uma classe vinda do servidor,
+ * porque ela é da LINHA na folha: a primeira linha de cada folha recomeça no
+ * azul, como no modelo, em vez de continuar a contagem da folha anterior.
+ */
+.proposta-tabela tbody tr:nth-child(odd) td {
+  background: var(--faixa-a);
+}
+.proposta-tabela tbody tr:nth-child(even) td {
+  background: var(--faixa-b);
+}
+
+/* Linha de etapa dentro da proposta DETALHADA: é um cabeçalho de grupo, não
+   um item, e por isso herda a cor da faixa em vez da alternância. */
+/*
+ * A faixa branca por cima separa a etapa do que vem antes.
+ *
+ * Sem ela, a primeira etapa cola na barra do cabeçalho — navy sobre navy — e
+ * as duas viram um bloco escuro só, como se o cabeçalho tivesse duas linhas.
+ */
+.proposta-tabela tbody tr.etapa td {
+  background: var(--navy);
+  color: #fff;
+  font-weight: 700;
+  padding: 3.6mm 7mm;
+  font-size: 3.4mm;
+  border-top: 1.2mm solid #fff;
+}
+
+.proposta-tabela tbody tr.item td {
+  background: #fff;
+  font-size: 3.2mm;
+  padding: 2.5mm 7mm;
+  text-transform: none;
+  border-bottom: 0.2mm solid #e7ecf0;
+}
+.proposta-tabela tbody tr.item:nth-child(even) td {
+  background: #fafbfc;
+}
+
+.proposta-tabela td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Resumida: 150 mm de descrição + 32 mm de valor = 182 mm, que é a folha
+   menos as margens de 14 mm. */
+.proposta-tabela col.col-valor {
+  width: 46mm;
+}
+
+/*
+ * Detalhada: 12 + 20 + 30 + 34 = 96 mm de números, e os 86 mm restantes são a
+ * descrição.
+ *
+ * As colunas estreitas pedem respiro menor que os 7 mm da tabela resumida —
+ * "INVESTIMENTO" com 7 mm de cada lado não cabia em coluna nenhuma e vazava
+ * para fora da folha. Daí também o cabeçalho ser "Total" aqui e
+ * "Investimento" lá: palavra sem espaço não quebra, e numa coluna de 34 mm
+ * isso é a diferença entre caber e ser cortada.
+ */
+.proposta-tabela col.col-un {
+  width: 12mm;
+}
+.proposta-tabela col.col-qtd {
+  width: 20mm;
+}
+.proposta-tabela col.col-unit {
+  width: 30mm;
+}
+.proposta-tabela col.col-total {
+  width: 34mm;
+}
+
+.proposta-tabela--detalhada th.num,
+.proposta-tabela--detalhada td.num,
+.proposta-tabela--detalhada th.valor,
+.proposta-tabela--detalhada td.valor {
+  padding-left: 2.5mm;
+  padding-right: 3.5mm;
+}
+
+.proposta-subtotal td {
+  background: #eef2f5 !important;
+  font-weight: 700;
+  font-size: 3.4mm;
+  padding: 2.8mm 7mm;
+}
+
+/* -------------------------------------------------------------- total ---- */
+
+.proposta-rodape {
+  position: relative;
+  z-index: 1;
+  margin-top: auto;
+  padding-bottom: 8mm;
+}
+
+.proposta-total {
+  margin: 7mm 0 0;
+  padding-top: 3mm;
+  margin-left: 50%;
+  border-top: 0.5mm solid var(--azul-fundo);
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 4mm;
+  color: var(--azul-fundo);
+  font-weight: 700;
+  font-size: 6.2mm;
+  letter-spacing: 0.01em;
+}
+
+.proposta-assinatura {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 8mm;
+  margin-top: 14mm;
+}
+
+.proposta-assinatura .risco {
+  width: 22mm;
+  height: 0.8mm;
+  background: var(--navy);
+  margin-bottom: 6mm;
+}
+
+.proposta-assinatura img {
+  height: 16mm;
+  width: auto;
+  display: block;
+  margin-bottom: 1mm;
+}
+
+.proposta-assinatura .nome {
+  margin: 0;
+  font-size: 4mm;
+  font-weight: 700;
+  color: var(--navy);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.proposta-assinatura .cargo {
+  margin: 0.5mm 0 0;
+  font-size: 3.4mm;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.proposta-contato {
+  text-align: right;
+  font-size: 3.4mm;
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+}
+
+.proposta-tarja {
+  flex: 0 0 auto;
+  height: 7mm;
+  background: var(--azul-fundo);
+}
+
+/* --------------------------------------------------------- impressão ----- */
+
+@media print {
+  /*
+   * Força a impressão dos fundos.
+   *
+   * Navegador não imprime cor de fundo por padrão — há uma caixa "Gráficos de
+   * segundo plano" na janela de impressão, desmarcada de fábrica. Sem isto a
+   * faixa escura, as linhas alternadas e a tarja do rodapé somem, e a proposta
+   * sai como uma lista de texto, nada parecida com o modelo.
+   */
+  .proposta,
+  .proposta * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Fora o documento, nada vai para o papel: nem a barra lateral, nem o botão. */
+  body * {
+    visibility: hidden;
+  }
+  .proposta,
+  .proposta * {
+    visibility: visible;
+  }
+  .proposta {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+  }
+
+  .proposta-acoes {
+    display: none;
+  }
+
+  .proposta-folha {
+    box-shadow: none;
+    /* Uma folha por página, sem exceção. A última não force uma página em
+       branco depois dela. */
+    break-after: page;
+  }
+  .proposta-folha:last-child {
+    break-after: auto;
+  }
+  .proposta-folha + .proposta-folha {
+    margin-top: 0;
+  }
+
+  /* A detalhada é texto corrido: a barra escura da tabela se repete no topo de
+     cada página, e nenhum bloco de etapa se parte ao meio. */
+  .proposta-folha--corrida {
+    min-height: 0;
+    break-after: auto;
+  }
+  .proposta-tabela thead {
+    display: table-header-group;
+  }
+  .proposta-tabela tbody tr {
+    break-inside: avoid;
+  }
+
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+}
