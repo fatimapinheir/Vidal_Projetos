@@ -108,6 +108,59 @@ export function totalDaProposta(etapas: readonly EtapaDaProposta[]): number {
 }
 
 /**
+ * A etapa é a taxa de administração?
+ *
+ * Reconhecida pelo NOME, porque é só isso que existe: a etapa do orçamento é
+ * uma cadeia de texto num array, sem lugar para marcar "esta é a taxa". A
+ * regra é deliberadamente estreita — precisa ter "TAXA" e algo começando por
+ * "ADM" — para não abocanhar uma etapa de taxa de outra coisa.
+ *
+ * Ignora número, acento e caixa, que é como a mesma etapa aparece escrita de
+ * três jeitos entre orçamentos: "19. TAXA DE ADM", "Taxa de Administração",
+ * "TAXA ADM".
+ */
+export function ehTaxaDeAdministracao(nome: string): boolean {
+  const limpo = semNumeroEtapa(nome)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase();
+  return /\bTAXA\b/.test(limpo) && /\bADM/.test(limpo);
+}
+
+/**
+ * Os três totais do rodapé.
+ *
+ * A taxa de administração não é obra: é o que a construtora cobra para tocar a
+ * obra. Somada no mesmo número, o cliente não consegue responder "quanto custa
+ * a casa?" nem "quanto estou pagando de administração?" — e são as duas
+ * perguntas que ele faz. Por isso o rodapé abre em três: o que a obra custa, o
+ * que a administração custa, e o que ele desembolsa.
+ *
+ * A etapa continua na LISTA, no lugar dela. O que muda é só o fechamento.
+ *
+ * Sem etapa de taxa, `taxa` é zero e `temTaxa` é falso — e aí o rodapé volta a
+ * ser uma linha só. Três linhas em que duas repetem o mesmo número e a do meio
+ * é zero seria pior do que a linha única que havia antes.
+ */
+export function totaisDaProposta(etapas: readonly EtapaDaProposta[]): {
+  obra: number;
+  taxa: number;
+  investido: number;
+  temTaxa: boolean;
+} {
+  const daTaxa = etapas.filter((e) => ehTaxaDeAdministracao(e.nome));
+  const taxa = centavos(daTaxa.reduce((soma, e) => soma + e.total, 0));
+  const investido = totalDaProposta(etapas);
+
+  return {
+    obra: centavos(investido - taxa),
+    taxa,
+    investido,
+    temTaxa: daTaxa.length > 0,
+  };
+}
+
+/**
  * "RESIDENCIAL COM 254,00 M²" — a linha "CONSTRUÇÃO" do cabeçalho.
  *
  * Omite o que falta em vez de escrever "— m²": proposta com buraco no cadastro

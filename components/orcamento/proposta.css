@@ -293,19 +293,64 @@
   padding-bottom: 8mm;
 }
 
+/*
+ * O fechamento em três linhas, encostado à direita.
+ *
+ * Ocupa 64% da largura, e não metade, porque os rótulos são longos: "VALOR
+ * TOTAL INVESTIDO" ao lado de "R$ 1.045.546,45" pede 108 mm, e em metade da
+ * folha o rótulo quebrava em duas linhas. O `margin-left` é o que empurra o
+ * bloco, em vez de `width`, para ele encostar na borda direita exatamente como
+ * a coluna de valores da tabela acima.
+ */
+.proposta-totais {
+  margin: 7mm 0 0 36%;
+}
+
+.proposta-total-linha {
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6mm;
+  padding: 1.4mm 0;
+  color: var(--tinta);
+  font-size: 3.6mm;
+  letter-spacing: 0.015em;
+}
+
+.proposta-total-linha span:last-child {
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * A linha de cima separa o fechamento da tabela quando ele é uma linha só, e
+ * separa o investido das parcelas quando são três. Nos dois casos ela é o que
+ * diz "aqui termina a lista e começa a conta".
+ */
 .proposta-total {
-  margin: 7mm 0 0;
+  margin: 0;
   padding-top: 3mm;
-  margin-left: 50%;
   border-top: 0.5mm solid var(--azul-fundo);
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
   align-items: baseline;
-  gap: 4mm;
+  gap: 5mm;
   color: var(--azul-fundo);
   font-weight: 700;
-  font-size: 6.2mm;
   letter-spacing: 0.01em;
+}
+
+/* O RÓTULO menor que o número: "VALOR TOTAL INVESTIDO" tem vinte e um
+   caracteres, e no mesmo corpo do número empurraria os dois para duas linhas. */
+.proposta-total span:first-child {
+  font-size: 4.2mm;
+}
+.proposta-total span:last-child {
+  font-size: 6.2mm;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .proposta-assinatura {

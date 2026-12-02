@@ -9,9 +9,14 @@ import {
   paginarEtapas,
   fatiar,
   tamanhoDoTitulo,
+  ehTaxaDeAdministracao,
+  totaisDaProposta,
   moeda,
   type ItemDaProposta,
 } from "./proposta";
+
+/** Mesmo arredondamento do módulo, para o teste comparar o que ele compara. */
+const centavosDe = (v: number) => Math.round(v * 100) / 100;
 
 const item = (parcial: Partial<ItemDaProposta>): ItemDaProposta => ({
   id: crypto.randomUUID(),
@@ -250,5 +255,85 @@ describe("arredondamento", () => {
       ["01. A", "02. B", "03. C"]
     );
     expect(totalDaProposta(etapas)).toBe(50107.88);
+  });
+});
+
+describe("ehTaxaDeAdministracao", () => {
+  it("reconhece como a etapa aparece escrita de verdade", () => {
+    expect(ehTaxaDeAdministracao("19. TAXA DE ADM")).toBe(true);
+    expect(ehTaxaDeAdministracao("Taxa de Administração")).toBe(true);
+    expect(ehTaxaDeAdministracao("TAXA ADM")).toBe(true);
+    expect(ehTaxaDeAdministracao("08. TAXA DE ADMINISTRACAO")).toBe(true);
+  });
+
+  it("não abocanha taxa de outra coisa", () => {
+    expect(ehTaxaDeAdministracao("TAXA DE LIXO")).toBe(false);
+    expect(ehTaxaDeAdministracao("ADMINISTRAÇÃO DO CANTEIRO")).toBe(false);
+    expect(ehTaxaDeAdministracao("01. SERVIÇOS PRELIMINARES")).toBe(false);
+    expect(ehTaxaDeAdministracao("SINTAXE")).toBe(false);
+  });
+});
+
+describe("totaisDaProposta", () => {
+  const comTaxa = () =>
+    agruparProposta(
+      [
+        item({ etapa: "01. OBRA", preco_total: 909170.83 }),
+        item({ etapa: "19. TAXA DE ADM", preco_total: 136375.62 }),
+      ],
+      ["01. OBRA", "19. TAXA DE ADM"]
+    );
+
+  it("separa a obra da taxa", () => {
+    const t = totaisDaProposta(comTaxa());
+    expect(t.obra).toBe(909170.83);
+    expect(t.taxa).toBe(136375.62);
+    expect(t.temTaxa).toBe(true);
+  });
+
+  it("o investido é a soma dos outros dois, ao centavo", () => {
+    const t = totaisDaProposta(comTaxa());
+    expect(t.investido).toBe(1045546.45);
+    expect(centavosDe(t.obra + t.taxa)).toBe(t.investido);
+  });
+
+  it("sem etapa de taxa, não há o que detalhar", () => {
+    const t = totaisDaProposta(agruparProposta([item({ etapa: "01. OBRA", preco_total: 500 })], ["01. OBRA"]));
+    expect(t.temTaxa).toBe(false);
+    expect(t.taxa).toBe(0);
+    expect(t.obra).toBe(500);
+    expect(t.investido).toBe(500);
+  });
+
+  it("mais de uma etapa de taxa soma todas", () => {
+    const t = totaisDaProposta(
+      agruparProposta(
+        [
+          item({ etapa: "01. OBRA", preco_total: 100 }),
+          item({ etapa: "02. TAXA DE ADM", preco_total: 10 }),
+          item({ etapa: "03. TAXA DE ADMINISTRAÇÃO EXTRA", preco_total: 5 }),
+        ],
+        ["01. OBRA", "02. TAXA DE ADM", "03. TAXA DE ADMINISTRAÇÃO EXTRA"]
+      )
+    );
+    expect(t.taxa).toBe(15);
+    expect(t.obra).toBe(100);
+  });
+
+  /*
+   * O total da obra sai de uma SUBTRAÇÃO, e não de uma soma das etapas que
+   * sobraram. É o que garante que os três números fechem entre si mesmo se uma
+   * etapa escapar do agrupamento — o rodapé nunca mostra uma conta que não bate.
+   */
+  it("os três fecham sempre, para qualquer combinação", () => {
+    for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1234.56, 78.9], [0.1, 0.2]]) {
+      const t = totaisDaProposta(
+        agruparProposta(
+          [item({ etapa: "01. OBRA", preco_total: a }), item({ etapa: "02. TAXA DE ADM", preco_total: b })],
+          ["01. OBRA", "02. TAXA DE ADM"]
+        )
+      );
+      expect(centavosDe(t.obra + t.taxa)).toBe(t.investido);
+    }
   });
 });

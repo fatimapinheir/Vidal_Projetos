@@ -69,20 +69,54 @@ function escreverCabecalho(ws: Planilha, dados: DadosProposta, colunas: number) 
   return 3 + linhas.length + 1;
 }
 
-function escreverTotal(ws: Planilha, linha: number, colunas: number, total: number) {
-  const r = ws.getRow(linha);
-  // Com duas colunas não há o que mesclar — "A até A" é uma mescla degenerada.
-  if (colunas > 2) ws.mergeCells(linha, 1, linha, colunas - 1);
-  r.getCell(1).value = "TOTAL";
-  r.getCell(colunas).value = total;
-  r.getCell(colunas).numFmt = MOEDA;
-  r.eachCell((celula) => {
-    celula.font = { name: "Poppins", size: 12, bold: true, color: { argb: "FFFFFFFF" } };
-    celula.fill = { type: "pattern", pattern: "solid", fgColor: { argb: AZUL } };
+/**
+ * O fechamento em três linhas: obra, taxa de administração e investido.
+ *
+ * As duas primeiras ficam claras e a última escura, porque é ela que o cliente
+ * procura. Sem etapa de taxa no orçamento, sai só uma linha "TOTAL" — era como
+ * era antes, e três linhas em que duas repetem o mesmo número diriam menos.
+ */
+function escreverTotais(
+  ws: Planilha,
+  linha: number,
+  colunas: number,
+  totais: DadosProposta["totais"]
+) {
+  const escrever = (
+    n: number,
+    rotulo: string,
+    valor: number,
+    { destaque }: { destaque: boolean }
+  ) => {
+    const r = ws.getRow(n);
+    // Com duas colunas não há o que mesclar — "A até A" é mescla degenerada.
+    if (colunas > 2) ws.mergeCells(n, 1, n, colunas - 1);
+    r.getCell(1).value = rotulo;
+    r.getCell(colunas).value = valor;
+    r.getCell(colunas).numFmt = MOEDA;
+    r.eachCell((celula) => {
+      celula.font = {
+        name: "Poppins",
+        size: destaque ? 12 : 10,
+        bold: true,
+        color: { argb: destaque ? "FFFFFFFF" : AZUL },
+      };
+      if (destaque) {
+        celula.fill = { type: "pattern", pattern: "solid", fgColor: { argb: AZUL } };
+      }
+    });
+    r.getCell(1).alignment = { horizontal: "left", indent: 1 };
+    r.getCell(colunas).alignment = { horizontal: "right" };
+    r.height = destaque ? 24 : 20;
+  };
+
+  if (totais.temTaxa) {
+    escrever(linha++, "TOTAL DA OBRA", totais.obra, { destaque: false });
+    escrever(linha++, "TOTAL DA TAXA DE ADMINISTRAÇÃO", totais.taxa, { destaque: false });
+  }
+  escrever(linha, totais.temTaxa ? "VALOR TOTAL INVESTIDO" : "TOTAL", totais.investido, {
+    destaque: true,
   });
-  r.getCell(1).alignment = { horizontal: "left", indent: 1 };
-  r.getCell(colunas).alignment = { horizontal: "right" };
-  r.height = 24;
 }
 
 function montarResumida(ws: Planilha, dados: DadosProposta) {
@@ -106,7 +140,7 @@ function montarResumida(ws: Planilha, dados: DadosProposta) {
     r.height = 20;
   });
 
-  escreverTotal(ws, linha, 2, dados.total);
+  escreverTotais(ws, linha, 2, dados.totais);
 }
 
 function montarDetalhada(ws: Planilha, dados: DadosProposta) {
@@ -155,7 +189,7 @@ function montarDetalhada(ws: Planilha, dados: DadosProposta) {
     }
   }
 
-  escreverTotal(ws, linha, 5, dados.total);
+  escreverTotais(ws, linha, 5, dados.totais);
 
   /*
    * O filtro automático cobre o cabeçalho e os dados. É o que transforma a

@@ -5,7 +5,7 @@ import { formatarEndereco } from "@/lib/obra-cadastro";
 import {
   agruparProposta,
   linhaDaConstrucao,
-  totalDaProposta,
+  totaisDaProposta,
   type EtapaDaProposta,
   type ItemDaProposta,
 } from "./proposta";
@@ -21,7 +21,8 @@ export type DadosProposta = {
   versaoTitulo: string | null;
   versaoStatus: string;
   etapas: EtapaDaProposta[];
-  total: number;
+  /** Obra, taxa de administração e investido — ver `totaisDaProposta`. */
+  totais: { obra: number; taxa: number; investido: number; temTaxa: boolean };
   /** Quem assina a proposta — ver `assinanteDaProposta`. */
   responsavel: {
     nome: string;
@@ -193,7 +194,7 @@ export async function carregarProposta(
     versaoTitulo: versao.titulo,
     versaoStatus: versao.status,
     etapas,
-    total: totalDaProposta(etapas),
+    totais: totaisDaProposta(etapas),
     responsavel,
     assinaturaUrl,
     logoEmpresaUrl,

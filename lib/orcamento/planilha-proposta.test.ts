@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import ExcelJS from "exceljs";
 import { montarPlanilhaDaProposta } from "./planilha-proposta";
-import { agruparProposta, totalDaProposta, type ItemDaProposta } from "./proposta";
+import { agruparProposta, totaisDaProposta, type ItemDaProposta } from "./proposta";
 import type { DadosProposta } from "./carregar-proposta";
 
 const item = (etapa: string, descricao: string, total: number): ItemDaProposta => ({
@@ -29,7 +29,7 @@ function proposta(): DadosProposta {
     versaoTitulo: "Revisão de 26/11/2026",
     versaoStatus: "ativa",
     etapas,
-    total: totalDaProposta(etapas),
+    totais: totaisDaProposta(etapas),
     responsavel: {
       nome: "ARDILES VIDAL MACIEL",
       cargo: "CEO A2 Construtora",
@@ -84,7 +84,7 @@ describe("montarPlanilhaDaProposta — resumida", () => {
       "TOTAL"
     )!;
     expect(linha.getCell(2).value).toBe(391700);
-    expect(linha.getCell(2).value).toBe(dados.total);
+    expect(linha.getCell(2).value).toBe(dados.totais.investido);
   });
 
   it("leva os dados da obra no cabeçalho", async () => {
@@ -144,7 +144,7 @@ describe("etapa sem item", () => {
   it("entra na resumida com zero, em vez de sumir", async () => {
     const dados = proposta();
     dados.etapas = agruparProposta([], ["05. PISCINA"]);
-    dados.total = 0;
+    dados.totais = totaisDaProposta(dados.etapas);
     const ws = (await abrir(await montarPlanilhaDaProposta(dados, "resumida"))).worksheets[0];
     expect(acharLinha(ws, "PISCINA")!.getCell(2).value).toBe(0);
   });
@@ -152,8 +152,47 @@ describe("etapa sem item", () => {
   it("não quebra a detalhada", async () => {
     const dados = proposta();
     dados.etapas = agruparProposta([], ["05. PISCINA"]);
-    dados.total = 0;
+    dados.totais = totaisDaProposta(dados.etapas);
     const ws = (await abrir(await montarPlanilhaDaProposta(dados, "detalhada"))).worksheets[0];
     expect(acharLinha(ws, "05. PISCINA")).not.toBeNull();
+  });
+});
+
+describe("os três totais na planilha", () => {
+  function comTaxa(): DadosProposta {
+    const base = proposta();
+    const itens = [
+      item("01. SERVIÇOS PRELIMINARES", "Projetos", 909170.83),
+      item("19. TAXA DE ADM", "Taxa de adm 15%", 136375.62),
+    ];
+    base.etapas = agruparProposta(itens, ["01. SERVIÇOS PRELIMINARES", "19. TAXA DE ADM"]);
+    base.totais = totaisDaProposta(base.etapas);
+    return base;
+  }
+
+  it("separa obra, taxa e investido na resumida", async () => {
+    const ws = (await abrir(await montarPlanilhaDaProposta(comTaxa(), "resumida"))).worksheets[0];
+    expect(acharLinha(ws, "TOTAL DA OBRA")!.getCell(2).value).toBe(909170.83);
+    expect(acharLinha(ws, "TOTAL DA TAXA DE ADMINISTRAÇÃO")!.getCell(2).value).toBe(136375.62);
+    expect(acharLinha(ws, "VALOR TOTAL INVESTIDO")!.getCell(2).value).toBe(1045546.45);
+  });
+
+  it("a etapa da taxa CONTINUA na listagem", async () => {
+    // O pedido foi separar só o fechamento: a lista fica exatamente igual.
+    const ws = (await abrir(await montarPlanilhaDaProposta(comTaxa(), "resumida"))).worksheets[0];
+    expect(acharLinha(ws, "TAXA DE ADM")!.getCell(2).value).toBe(136375.62);
+  });
+
+  it("idem na detalhada", async () => {
+    const ws = (await abrir(await montarPlanilhaDaProposta(comTaxa(), "detalhada"))).worksheets[0];
+    expect(acharLinha(ws, "TOTAL DA OBRA")!.getCell(5).value).toBe(909170.83);
+    expect(acharLinha(ws, "VALOR TOTAL INVESTIDO")!.getCell(5).value).toBe(1045546.45);
+  });
+
+  it("sem taxa, volta a ser uma linha só", async () => {
+    const ws = (await abrir(await montarPlanilhaDaProposta(proposta(), "resumida"))).worksheets[0];
+    expect(acharLinha(ws, "TOTAL")).not.toBeNull();
+    expect(acharLinha(ws, "TOTAL DA OBRA")).toBeNull();
+    expect(acharLinha(ws, "VALOR TOTAL INVESTIDO")).toBeNull();
   });
 });

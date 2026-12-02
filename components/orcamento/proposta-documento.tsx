@@ -141,10 +141,7 @@ function Folha({
         <div className="proposta-rodape">
           {ultima && (
             <>
-              <p className="proposta-total">
-                <span>TOTAL</span>
-                <span>{moeda(dados.total)}</span>
-              </p>
+              <Totais dados={dados} />
               <Assinatura dados={dados} />
             </>
           )}
@@ -216,6 +213,42 @@ function LinhasDaEtapa({ etapa }: { etapa: EtapaDaProposta }) {
         </tr>
       )}
     </>
+  );
+}
+
+/**
+ * O fechamento: o que a obra custa, o que a administração custa, e o que o
+ * cliente desembolsa.
+ *
+ * Era um número só, e um número só não responde as duas perguntas que o cliente
+ * faz — "quanto custa a casa?" e "quanto estou pagando de administração?". A
+ * etapa da taxa continua na lista, no lugar dela; o que muda é só o rodapé.
+ *
+ * Sem etapa de taxa no orçamento, volta a ser uma linha. Três linhas em que
+ * duas repetem o mesmo número e a do meio é zero diriam menos que uma.
+ */
+function Totais({ dados }: { dados: DadosProposta }) {
+  const { obra, taxa, investido, temTaxa } = dados.totais;
+
+  return (
+    <div className="proposta-totais">
+      {temTaxa && (
+        <>
+          <p className="proposta-total-linha">
+            <span>Total da obra</span>
+            <span>{moeda(obra)}</span>
+          </p>
+          <p className="proposta-total-linha">
+            <span>Total da taxa de administração</span>
+            <span>{moeda(taxa)}</span>
+          </p>
+        </>
+      )}
+      <p className="proposta-total">
+        <span>{temTaxa ? "VALOR TOTAL INVESTIDO" : "TOTAL"}</span>
+        <span>{moeda(investido)}</span>
+      </p>
+    </div>
   );
 }
 
