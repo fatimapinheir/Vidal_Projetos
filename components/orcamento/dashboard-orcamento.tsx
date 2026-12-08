@@ -3,6 +3,7 @@ import { BarraEmpilhada } from "@/components/charts/barra-empilhada";
 import { BarrasRanking } from "@/components/charts/barras-ranking";
 import { Package, Wrench, HardHat, HelpCircle } from "lucide-react";
 import type { ItemDaLista } from "./lista-por-etapa";
+import { totaisDosItens, ehTaxaDeAdministracao } from "@/lib/orcamento/totais";
 
 function moeda(valor: number) {
   return valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -44,7 +45,9 @@ const CATEGORIAS = [
  *
  * A concentração (quantas etapas somam 80%) é o atalho para a curva ABC: num
  * orçamento de 23 etapas, costumam ser 5 ou 6 que decidem o custo da obra, e
- * são essas que merecem cotação apertada.
+ * são essas que merecem cotação apertada. Ela virou legenda do gráfico de
+ * etapas quando os quatro números do topo passaram a ser os do dinheiro —
+ * ficava melhor colada ao desenho que a explica do que como cartão solto.
  */
 export function DashboardOrcamento({
   itens,
@@ -54,7 +57,13 @@ export function DashboardOrcamento({
   /** Área construída, para o custo por m². Null quando não cadastrada. */
   metragem: number | null;
 }) {
-  const total = itens.reduce((soma, item) => soma + item.preco_total, 0);
+  /*
+   * Os três totais saem de `lib/orcamento/totais.ts`, que é o mesmo lugar de
+   * onde o rodapé da proposta os tira. Somar aqui por conta própria faria a
+   * tela e o documento assinado divergirem — e a descoberta seria na reunião.
+   */
+  const totais = totaisDosItens(itens);
+  const total = totais.investido;
 
   if (!itens.length || total <= 0) {
     return (
@@ -108,32 +117,47 @@ export function DashboardOrcamento({
 
   const maiorEtapa = etapasOrdenadas[0];
 
+  /* O nome da etapa que carrega a taxa, para o cartão dizer de onde ela veio. */
+  const etapaDaTaxa = etapasOrdenadas.find((e) => ehTaxaDeAdministracao(e.rotulo))?.rotulo ?? null;
+
   return (
     <div className="flex flex-col gap-4">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/*
+          Os quatro números são a mesma leitura que o rodapé da proposta faz:
+          o que a obra custa, o que a administração custa, o que o cliente
+          desembolsa, e quanto isso dá por metro. A taxa de administração não é
+          obra — é o que a construtora cobra para tocá-la —, e somada no mesmo
+          número ela some.
+        */}
         <Numero
-          rotulo="Valor orçado total"
-          valor={moeda(total)}
+          rotulo="Valor da obra"
+          valor={moeda(totais.obra)}
           detalhe={`${itens.length} ${itens.length === 1 ? "item" : "itens"} em ${porEtapa.size} ${porEtapa.size === 1 ? "etapa" : "etapas"}`}
         />
         <Numero
-          rotulo="Custo por m²"
-          valor={metragem && metragem > 0 ? moeda(total / metragem) : "—"}
+          rotulo="Taxa de administração"
+          valor={moeda(totais.taxa)}
+          detalhe={etapaDaTaxa ?? "nenhuma etapa de taxa neste orçamento"}
+        />
+        <Numero
+          rotulo="Valor total do investimento"
+          valor={moeda(totais.investido)}
+          detalhe={totais.temTaxa ? "obra + taxa de administração" : "não há taxa a somar"}
+        />
+        {/*
+          O m² é sobre o INVESTIMENTO, não sobre a obra: quem compara preço de
+          metro quadrado compara o que vai desembolsar, e deixar a taxa de fora
+          daria um número menor que o da concorrência pelo motivo errado.
+        */}
+        <Numero
+          rotulo="Valor do m²"
+          valor={metragem && metragem > 0 ? moeda(totais.investido / metragem) : "—"}
           detalhe={
             metragem && metragem > 0
               ? `sobre ${metragem.toLocaleString("pt-BR")} m² de área construída`
               : "informe a metragem no cadastro da obra"
           }
-        />
-        <Numero
-          rotulo="Etapa mais pesada"
-          valor={`${((maiorEtapa.valor / total) * 100).toFixed(0)}%`}
-          detalhe={`${maiorEtapa.rotulo} · ${moeda(maiorEtapa.valor)}`}
-        />
-        <Numero
-          rotulo="Concentração"
-          valor={`${etapasAte80} ${etapasAte80 === 1 ? "etapa" : "etapas"}`}
-          detalhe={`somam 80% do orçamento — são elas que decidem o custo`}
         />
       </div>
 
@@ -142,8 +166,18 @@ export function DashboardOrcamento({
           <CardHeader>
             <CardTitle className="text-base">Distribuição por etapa</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-col gap-3">
             <BarrasRanking linhas={etapasOrdenadas} limite={10} />
+            {/*
+              A concentração era um cartão no topo. Aqui ela está colada ao
+              desenho que a explica: as barras mostram QUAIS etapas pesam, e
+              esta linha diz QUANTAS bastam para decidir o custo da obra.
+            */}
+            <p className="text-xs text-muted-foreground">
+              {etapasAte80} {etapasAte80 === 1 ? "etapa soma" : "etapas somam"} 80% do
+              orçamento — {maiorEtapa.rotulo} é a mais pesada, com{" "}
+              {((maiorEtapa.valor / total) * 100).toFixed(0)}%.
+            </p>
           </CardContent>
         </Card>
 

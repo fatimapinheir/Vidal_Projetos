@@ -1,4 +1,9 @@
 import { semNumeroEtapa } from "./numeracao";
+import { centavos, totaisDe, type Totais } from "./totais";
+
+/* A regra de "o que é taxa de administração" é uma só; quem a define é
+   `totais.ts`, e quem já importava daqui continua importando daqui. */
+export { ehTaxaDeAdministracao, type Totais } from "./totais";
 
 /**
  * As contas e os rótulos da proposta impressa, longe do React e do Excel.
@@ -37,17 +42,6 @@ export function ehModoProposta(valor: string): valor is ModoProposta {
   return (MODOS as readonly string[]).includes(valor);
 }
 
-/**
- * Arredonda para o centavo.
- *
- * Somar 175 itens em ponto flutuante dá 1.044.279,9799999999 — o formato de
- * moeda esconde isso no PDF, mas a CÉLULA da planilha guarda o número cru, e
- * quem clicar nela vê a cauda. Pior: a soma do cliente no Excel pode fechar um
- * centavo diferente da nossa. Dinheiro se arredonda onde a conta termina.
- */
-function centavos(valor: number): number {
-  return Math.round(valor * 100) / 100;
-}
 
 /** "R$ 20.000,00" — o formato do modelo, com o espaço depois do cifrão. */
 export function moeda(valor: number): string {
@@ -107,57 +101,17 @@ export function totalDaProposta(etapas: readonly EtapaDaProposta[]): number {
   return centavos(etapas.reduce((soma, etapa) => soma + etapa.total, 0));
 }
 
-/**
- * A etapa é a taxa de administração?
- *
- * Reconhecida pelo NOME, porque é só isso que existe: a etapa do orçamento é
- * uma cadeia de texto num array, sem lugar para marcar "esta é a taxa". A
- * regra é deliberadamente estreita — precisa ter "TAXA" e algo começando por
- * "ADM" — para não abocanhar uma etapa de taxa de outra coisa.
- *
- * Ignora número, acento e caixa, que é como a mesma etapa aparece escrita de
- * três jeitos entre orçamentos: "19. TAXA DE ADM", "Taxa de Administração",
- * "TAXA ADM".
- */
-export function ehTaxaDeAdministracao(nome: string): boolean {
-  const limpo = semNumeroEtapa(nome)
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toUpperCase();
-  return /\bTAXA\b/.test(limpo) && /\bADM/.test(limpo);
-}
 
 /**
- * Os três totais do rodapé.
+ * Os três totais do rodapé da proposta.
  *
- * A taxa de administração não é obra: é o que a construtora cobra para tocar a
- * obra. Somada no mesmo número, o cliente não consegue responder "quanto custa
- * a casa?" nem "quanto estou pagando de administração?" — e são as duas
- * perguntas que ele faz. Por isso o rodapé abre em três: o que a obra custa, o
- * que a administração custa, e o que ele desembolsa.
- *
- * A etapa continua na LISTA, no lugar dela. O que muda é só o fechamento.
- *
- * Sem etapa de taxa, `taxa` é zero e `temTaxa` é falso — e aí o rodapé volta a
- * ser uma linha só. Três linhas em que duas repetem o mesmo número e a do meio
- * é zero seria pior do que a linha única que havia antes.
+ * A conta mora em `totais.ts`, não aqui: a mesma separação aparece no painel
+ * da tela do orçamento, e os dois números não podem divergir. Esta função é só
+ * a adaptação de forma — a proposta soma ETAPAS já agrupadas, o painel soma
+ * ITENS soltos.
  */
-export function totaisDaProposta(etapas: readonly EtapaDaProposta[]): {
-  obra: number;
-  taxa: number;
-  investido: number;
-  temTaxa: boolean;
-} {
-  const daTaxa = etapas.filter((e) => ehTaxaDeAdministracao(e.nome));
-  const taxa = centavos(daTaxa.reduce((soma, e) => soma + e.total, 0));
-  const investido = totalDaProposta(etapas);
-
-  return {
-    obra: centavos(investido - taxa),
-    taxa,
-    investido,
-    temTaxa: daTaxa.length > 0,
-  };
+export function totaisDaProposta(etapas: readonly EtapaDaProposta[]): Totais {
+  return totaisDe(etapas.map((e) => ({ etapa: e.nome, valor: e.total })));
 }
 
 /**
