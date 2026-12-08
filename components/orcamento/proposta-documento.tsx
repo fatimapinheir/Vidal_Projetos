@@ -148,7 +148,16 @@ function Folha({
         </div>
       </div>
 
-      <div className="proposta-tarja" />
+      {/*
+        A tarja do rodapé só na RESUMIDA.
+        
+        Lá ela é parte do modelo da A2 e cai no pé de cada folha, porque a
+        resumida é desenhada como páginas A4 fechadas. Na detalhada o documento
+        CORRE — são dezenas de páginas —, e a tarja para onde o texto acabar:
+        no meio da última página, com meia folha em branco embaixo. Faixa de
+        fechamento que não fecha nada é pior do que nenhuma.
+      */}
+      {!detalhada && <div className="proposta-tarja" />}
     </section>
   );
 }
