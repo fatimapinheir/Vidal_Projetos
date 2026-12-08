@@ -70,7 +70,13 @@ function AdicionarItemForm({
           </div>
           <div className="w-full">
             <FieldLabel htmlFor="descricao">Descrição</FieldLabel>
-            <Input id="descricao" name="descricao" defaultValue={inicial.descricao} required />
+            <Input
+              id="descricao"
+              name="descricao"
+              defaultValue={inicial.descricao}
+              required
+              className="uppercase"
+            />
           </div>
         </Field>
 

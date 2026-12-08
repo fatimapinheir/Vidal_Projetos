@@ -124,7 +124,18 @@ export function EditarItemDialog({
 
             <Field>
               <FieldLabel htmlFor="descricao">Descrição</FieldLabel>
-              <Input id="descricao" name="descricao" defaultValue={item.descricao} required />
+              <Input
+                id="descricao"
+                name="descricao"
+                defaultValue={item.descricao}
+                required
+                /*
+                  Maiúscula enquanto se digita, porque é assim que vai ser
+                  salvo. O servidor é quem normaliza; isto só mostra a regra
+                  acontecendo, em vez de explicá-la num aviso ao lado.
+                */
+                className="uppercase"
+              />
             </Field>
 
             {/* Os três curtos na mesma linha, como no cadastro. */}

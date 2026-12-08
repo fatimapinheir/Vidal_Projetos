@@ -13,6 +13,7 @@ import type { Database } from "@/lib/types/database.types";
 import { ETAPAS_ORCAMENTO, TEMPLATE_RESIDENCIAL, type ParametrosObra } from "@/lib/orcamento/templates";
 import { exigirPermissao } from "@/lib/auth/permissoes";
 import { mesmaEtapa, semNumeroEtapa } from "@/lib/orcamento/numeracao";
+import { emMaiusculas } from "@/lib/orcamento/texto";
 
 async function requireRascunho(supabase: Awaited<ReturnType<typeof createClient>>, versaoId: string) {
   const { data: versao } = await supabase
@@ -49,7 +50,12 @@ async function declararEtapas(
   versaoId: string,
   nomes: readonly string[]
 ): Promise<{ adicionadas: number; error: string | null }> {
-  const limpos = [...new Set(nomes.map((n) => n.trim()).filter(Boolean))];
+  /*
+   * Em maiúsculas AQUI, que é o funil por onde toda etapa passa — item que
+   * cita etapa, planilha importada, template, cópia de outra obra. Normalizar
+   * em cada chamador deixaria a quinta esquecida.
+   */
+  const limpos = [...new Set(nomes.map((n) => emMaiusculas(n)).filter(Boolean))];
   if (!limpos.length) return { adicionadas: 0, error: null };
 
   const { data: versao } = await supabase
@@ -227,7 +233,14 @@ const numeroBR = (mensagem: string) =>
 
 const itemManualSchema = z.object({
   codigo_sinapi: z.string().optional(),
-  descricao: z.string().min(1, "Descreva o item."),
+  /*
+   * A caixa sobe no SCHEMA, e não em cada insert.
+   *
+   * Este schema atende criar e editar item, que são dois caminhos; a
+   * transformação aqui cobre os dois e cobre o próximo que aparecer. Posta no
+   * insert, ela seria uma linha fácil de esquecer na terceira tela.
+   */
+  descricao: z.string().min(1, "Descreva o item.").transform(emMaiusculas),
   unidade: z.string().min(1, "Informe a unidade."),
   quantidade: numeroBR("Quantidade inválida.").refine(
     (n) => n > 0,
@@ -237,7 +250,7 @@ const itemManualSchema = z.object({
     (n) => n >= 0,
     "Preço unitário inválido."
   ),
-  etapa: z.string().optional(),
+  etapa: z.string().optional().transform((v) => (v ? emMaiusculas(v) : v)),
   tipo_item: z.enum(["material", "servico", "mao_de_obra"]).optional(),
 });
 
@@ -434,9 +447,11 @@ export async function excluirOrcamento(
 }
 
 const itemImportSchema = z.object({
-  etapa: z.string().optional(),
+  // A planilha é a maior fonte de grafia variada: cada arquivo vem com a
+  // convenção de quem o montou.
+  etapa: z.string().optional().transform((v) => (v ? emMaiusculas(v) : v)),
   codigo_sinapi: z.string().optional(),
-  descricao: z.string().min(1),
+  descricao: z.string().min(1).transform(emMaiusculas),
   unidade: z.string().min(1),
   quantidade: z.number(),
   preco_unitario: z.number(),
@@ -651,7 +666,7 @@ export async function aplicarTemplateOrcamento(
         orcamento_versao_id: versaoId,
         ordem: ++ordem,
         codigo_sinapi: encontrado?.codigo ?? null,
-        descricao: encontrado?.descricao ?? servico.descricao,
+        descricao: emMaiusculas(encontrado?.descricao ?? servico.descricao),
         unidade: encontrado?.unidade ?? servico.unidade,
         quantidade: servico.calcular(parametros),
         preco_unitario: encontrado?.preco_unitario ?? 0,
@@ -779,7 +794,7 @@ export async function adicionarEtapaOrcamento(
    * que já tem "11. FORRO", porque as duas cadeias são diferentes. A etapa
    * nasceria duplicada, e renumerar depois só daria dois números a ela.
    */
-  const limpo = semNumeroEtapa(nome.trim());
+  const limpo = emMaiusculas(semNumeroEtapa(nome));
   if (!limpo) return { error: "Informe o nome da etapa." };
 
   const { data: versao } = await supabase

@@ -205,7 +205,7 @@ export function NovaEtapaButton({ obraId, versaoId }: { obraId: string; versaoId
         value={nome}
         onChange={(e) => setNome(e.target.value)}
         placeholder="Nome da etapa"
-        className="max-w-56"
+        className="max-w-56 uppercase"
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
